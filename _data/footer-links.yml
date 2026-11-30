@@ -1,0 +1,28 @@
+- name: Mail
+  href: "mailto:tom@ootes.io"
+  icon: mail
+  note: "// tom[at]ootes.io"
+
+- name: Mastodon
+  href: "https://social.codefor.nl/@tomootes"
+  icon: mastodon
+  external: true
+
+- name: Github
+  href: "https://github.com/tomootes"
+  icon: github
+  external: true
+
+- name: Telefoon
+  href: "tel:+31623447230"
+  icon: phone
+  external: true
+
+- name: LinkedIn
+  href: "https://www.linkedin.com/in/tootes/"
+  icon: linkedin
+  external: true
+
+- name: The growing greenhouse
+  href: "/greenhouse"
+  icon: greenhouse
