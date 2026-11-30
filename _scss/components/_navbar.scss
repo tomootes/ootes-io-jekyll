@@ -1,14 +1,16 @@
-.navbar{
+.navbar {
   transition: background 0.6s;
-  // background: $transparent-white;
-  position: fixed;
   width: 100%;
   z-index: 999;
   padding: 1rem 0;
   font-size: 1.25rem;
 
-  .navbar-content{
-    .logo{
+  &--fixed {
+    position: fixed;
+  }
+
+  .navbar-content {
+    .logo {
       display: flex;
       justify-content: center;
       flex-direction: column;
@@ -19,22 +21,25 @@
     display: flex;
     justify-content: space-between;
   }
-  .navbar-nav{
+  .navbar-nav {
     display: flex;
-    .nav-item{
+    .nav-item {
       margin: 0 0 0 2rem;
       display: flex;
       justify-content: center;
       align-items: center;
-      a{
+      a {
         font-size: var(--font-size-base);
         color: white;
         // @include heading();
       }
     }
   }
-  &--coloured{
+  &--coloured {
     background: var(--brand-primary);
+  }
+  &--static {
+    position: static;
   }
 
   background: var(--brand-primary-transparent);
