@@ -21,6 +21,11 @@ slagen.
 
 **De agent maakt, het script beslist.** Het model commit of pusht nooit zelf.
 
+De job heeft een eigen `reasoning_effort: high`, zodat thinking aan blijft, ook
+als de globale instelling in `~/.hermes/config.yaml` verandert. Voor Qwen via
+Ollama is dit in de praktijk alleen thinking aan of uit. Wijzigen:
+`hermes cron edit 9fdb72d72018 --reasoning-effort <niveau>`.
+
 ## Wat er is aangemaakt
 
 | Wat | Waar |
