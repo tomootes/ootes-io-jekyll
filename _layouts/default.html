@@ -2,7 +2,7 @@
 <html lang="nl">
   {% include head.html %}
   <body>
-    {% include nav.html %} {{ content }}
+    {% include nav.html fixed=true %} {{ content }}
     <script src="{{ '/assets/js/main.js' | relative_url }}"></script>
     {% include footer.html %}
   </body>
