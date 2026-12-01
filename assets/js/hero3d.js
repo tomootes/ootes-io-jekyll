@@ -83,6 +83,84 @@ export function init() {
   scene.add(ground);
 
   /* ------------------------------------------------------------------ */
+  /* Grass: instanced tufts ring around the greenhouse                  */
+  /* ------------------------------------------------------------------ */
+
+  function makeGrassTuftGeometry() {
+    const blades = [];
+    for (let i = 0; i < 6; i++) {
+      const h = 0.13 + Math.random() * 0.09;
+      const g = new THREE.ConeGeometry(0.016 + Math.random() * 0.01, h, 3);
+      g.translate(0, h / 2, 0); // base at origin so tilts pivot from the ground
+      g.applyMatrix4(
+        new THREE.Matrix4()
+          .makeRotationZ((Math.random() - 0.5) * 0.55)
+          .multiply(new THREE.Matrix4().makeRotationY(i * 1.05 + Math.random() * 0.5))
+      );
+      g.scale(1, 1, 0.45); // flatten each blade
+      blades.push(g);
+    }
+    const parts = blades.map((b) => b.toNonIndexed());
+    let total = 0;
+    for (const p of parts) total += p.attributes.position.count;
+    const pos = new Float32Array(total * 3);
+    const nor = new Float32Array(total * 3);
+    let off = 0;
+    for (const p of parts) {
+      pos.set(p.attributes.position.array, off);
+      nor.set(p.attributes.normal.array, off);
+      off += p.attributes.position.count * 3;
+      p.dispose();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    return geo;
+  }
+
+  const GRASS_COUNT = 620;
+  const grass = new THREE.InstancedMesh(
+    makeGrassTuftGeometry(),
+    new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }),
+    GRASS_COUNT
+  );
+  {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const scl = new THREE.Vector3();
+    const col = new THREE.Color();
+    let placed = 0;
+    let guard = 0;
+    while (placed < GRASS_COUNT && guard++ < GRASS_COUNT * 12) {
+      // Ring around the greenhouse: dense up close, sparse far out (biased)
+      const r = 3.4 + Math.pow(Math.random(), 1.6) * 7.5;
+      const a = Math.random() * Math.PI * 2;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r * 0.8;
+      // Keep the greenhouse footprint + margin clear: the inside is an enclosed
+      // room with soil beds, so grass only grows on the outside of the glass
+      if (Math.abs(x) < 3.7 && Math.abs(z) < 2.9) continue;
+      const s = 0.65 + Math.random() * 1.0;
+      pos.set(x, 0, z);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI);
+      scl.setScalar(s);
+      m.compose(pos, q, scl);
+      grass.setMatrixAt(placed, m);
+      // Natural green spread, some slightly yellowed
+      col.setHSL(0.24 + Math.random() * 0.08, 0.45 + Math.random() * 0.25, 0.26 + Math.random() * 0.16);
+      grass.setColorAt(placed, col);
+      placed++;
+    }
+    grass.count = placed;
+    grass.instanceMatrix.needsUpdate = true;
+    if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+  }
+  grass.castShadow = true;
+  grass.receiveShadow = true;
+  scene.add(grass);
+
+  /* ------------------------------------------------------------------ */
   /* Greenhouse                                                         */
   /* ------------------------------------------------------------------ */
 
