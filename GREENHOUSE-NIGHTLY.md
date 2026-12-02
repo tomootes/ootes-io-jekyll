@@ -11,20 +11,54 @@ slagen.
 03:00  Hermes cron "greenhouse" (agent, qwen3.8:27b-mtp-q8_0)
          ← context.sh: repo schoon op origin/main, screenshot van de huidige scène,
            opdracht uit greenhouse.md, notities van vorige nacht
-         → past assets/js/hero3d.js (en zo nodig greenhouse.html) aan,
-           bouwt, maakt screenshot, schrijft .greenhouse/NOTES.md
+         → werkt in rondes tot 04:15: verbetering, check.sh, screenshot bekijken,
+           fouten oplossen, goede stand bewaren met check.sh --save
+         → schrijft .greenhouse/NOTES.md en als laatste .greenhouse/DONE
 05:00  Hermes cron "greenhouse-gate" (geen LLM, alleen script)
+         → wacht op DONE (max 60 min)
          → checks OK  → commit + push naar main → GitHub Pages zet het live
-         → check faalt → reset, de vorige versie blijft live
+         → eindstand faalt of geen DONE → laatste goede tussenstand proberen
+         → ook die faalt of er is geen → reset, de vorige versie blijft live
          → log, screenshots en notities naar ~/Nextcloud/LLM/greenhouse-runs/YYYY-MM-DD/
 ```
 
 **De agent maakt, het script beslist.** Het model commit of pusht nooit zelf.
 
-De job heeft een eigen `reasoning_effort: high`, zodat thinking aan blijft, ook
-als de globale instelling in `~/.hermes/config.yaml` verandert. Voor Qwen via
-Ollama is dit in de praktijk alleen thinking aan of uit. Wijzigen:
-`hermes cron edit 9fdb72d72018 --reasoning-effort <niveau>`.
+De job heeft een eigen `reasoning_effort: xhigh`, los van de globale instelling in
+`~/.hermes/config.yaml`. Deze Qwen kent alleen de niveaus `false`, `low`, `medium`
+en `xhigh` (`ollama show qwen3.8:27b-mtp-q8_0`). Een niveau dat het model niet kent,
+zet Hermes terug naar het dichtstbijzijnde zwakkere niveau: `high` werd dus `medium`.
+Wijzigen: `hermes cron edit 9fdb72d72018 --reasoning-effort <niveau>`.
+
+## Rondes, eindtijd en DONE
+
+De jobprompt (in `~/.hermes/cron/jobs.json`, wijzigen met
+`hermes cron edit 9fdb72d72018 --prompt ...`) laat de agent in rondes werken in plaats
+van één verandering te maken:
+
+1. Elke ronde begint met `date`. Vanaf 04:15 begint de agent geen nieuwe ronde meer.
+   Het model ziet zelf geen klok.
+2. Verbetering maken, `check.sh` draaien, `after.png` bekijken, de 3 duidelijkste
+   fouten benoemen en oplossen. Minstens 3 rondes, tenzij de tijd op is.
+3. Is de ronde goed, dan bewaart `check.sh --save` de stand in `.greenhouse/good/`
+   als laatste goede tussenstand. Zo niet, dan zet de agent de vorige stand terug.
+4. Afronden: `NOTES.md` schrijven en als allerlaatste stap `.greenhouse/DONE`.
+
+Waarom zo:
+- **DONE in plaats van "10 minuten niets gewijzigd".** Bij `xhigh` kan het model
+  langer dan 10 minuten denken zonder een bestand aan te raken. De oude gate zag dat
+  als "klaar" en kon een halve stand live zetten.
+- **Eindtijd 04:15.** Zo is er ruimte om af te ronden voor de gate om 05:00 begint.
+- **Tussenstand.** Gaat de laatste ronde mis, dan gaat het werk van de eerdere rondes
+  niet verloren.
+- **`check.sh` in plaats van losse commando's.** Het script laadt `env.sh`, zodat
+  `pnpm` gevonden wordt. In de run van 2 december stond pnpm niet op het PATH van de
+  agent en installeerde die zelf `pnpm@9.12.0` globaal met `npm i -g`. De prompt
+  verbiedt nu om iets te installeren.
+
+`context.sh` verwijdert aan het begin van elke run `DONE`, `good/` en de `after.*`
+van de vorige nacht. `.greenhouse/` staat in `.git/info/exclude`, dus `git clean`
+ruimt die map niet op.
 
 ## Wat er is aangemaakt
 
@@ -34,6 +68,9 @@ Ollama is dit in de praktijk alleen thinking aan of uit. Wijzigen:
 | Aparte clone waarin de agent werkt (jouw werkkopie blijft onaangeroerd) | `~/Projects/ootes-io-greenhouse` |
 | Gedeelde instellingen (paden, toegestane bestanden) | `~/.hermes/scripts/greenhouse/env.sh` |
 | Voorbereiding vóór de agent | `~/.hermes/scripts/greenhouse/context.sh` |
+| Bouwen + render-check voor de agent, `--save` bewaart een tussenstand | `~/.hermes/scripts/greenhouse/check.sh` |
+| Laatste goede tussenstand van de agent (alleen toegestane bestanden) | `~/Projects/ootes-io-greenhouse/.greenhouse/good/` |
+| Back-up van gate.sh, context.sh en jobs.json van vóór de rondes | `~/.hermes/scripts/greenhouse/backup-2026-12-02/` |
 | Render-check: jekyll build, headless Chromium, screenshot, consolefouten, leeg-canvas-detectie | `~/.hermes/scripts/greenhouse/shot.mjs` |
 | Controle en deploy | `~/.hermes/scripts/greenhouse/gate.sh` |
 | Notities van de vorige run (geheugen tussen nachten) | `~/.hermes/scripts/greenhouse/state/last-notes.md` |
@@ -48,14 +85,16 @@ Details van de setup:
 
 ## Controles in gate.sh
 
-Alle controles moeten slagen, anders volgt een reset:
-1. **Wachten tot de agent klaar is.** Er mag 10 minuten niets gewijzigd zijn. Na 60 minuten wachten wordt de run afgekeurd.
+Alle controles moeten slagen. Faalt er een, dan probeert de gate één keer de laatste
+goede tussenstand (`.greenhouse/good/`) met dezelfde controles. Faalt die ook of is er
+geen, dan volgt een reset:
+1. **Wachten tot de agent klaar is.** De gate wacht op `.greenhouse/DONE` en kijkt elke 5 minuten. Is er na 60 minuten geen DONE, dan gaat hij verder met de tussenstand, of keurt af als die er niet is.
 2. **Alleen toegestane bestanden.** Dat zijn `assets/js/hero3d.js`, `assets/js/hero3d.bundle.js` en `greenhouse.html`.
 3. **Bundle met bron.** Is de bundle gewijzigd, dan moet ook de bron gewijzigd zijn. De bundle wordt altijd opnieuw gebouwd met `pnpm build:js`.
 4. **Render-check.** Geen consolefouten of page errors, en het canvas is niet leeg of effen (luminantie-stddev ≥ 8).
-5. **Commit, rebase en push.** Commit `greenhouse: nacht YYYY-MM-DD` met NOTES.md als body, dan `git pull --rebase` en daarna een push naar `main`.
+5. **Commit, rebase en push.** Commit `greenhouse: nacht YYYY-MM-DD` met NOTES.md als body. Is de tussenstand gebruikt, dan staat dat met de reden bovenaan de body, omdat NOTES.md dan meer kan beschrijven dan wat live staat. De afgekeurde eindstand staat in `rejected.diff` in de map van die nacht, dan `git pull --rebase` en daarna een push naar `main`.
 
-`DRY_RUN=1 ~/.hermes/scripts/greenhouse/gate.sh` doet alles behalve committen en pushen.
+`DRY_RUN=1 ~/.hermes/scripts/greenhouse/gate.sh` doet alles behalve committen en pushen. Met `GH_WAIT_SEC=0` sla je het wachten tussen de DONE-checks over.
 
 ## Getest
 
@@ -70,6 +109,12 @@ Alle controles moeten slagen, anders volgt een reset:
 - Beide Hermes-jobs staan erin: `greenhouse` om 03:00 en `greenhouse-gate` om 05:00.
 - Deploy key staat op GitHub met schrijfrechten. Een `git push --dry-run` via `github-ootes` slaagt.
 - De host key van GitHub staat in `~/.ssh/known_hosts`. De fingerprint is vergeleken met de officiële waarde.
+- Gate dry-runs na de omzetting naar rondes en DONE (2 december, met `GH_WAIT_SEC=0` en aparte log- en notitiepaden):
+  - geldige wijziging + DONE: goedgekeurd
+  - wijziging zonder DONE en zonder tussenstand: afgekeurd na 12 wachtrondes
+  - eindstand gooit een fout, tussenstand is goed: terugval op tussenstand, goedgekeurd
+  - geen DONE, tussenstand goed, plus een gewijzigde `index.html`: terugval op tussenstand, goedgekeurd zonder `index.html`
+  - DONE zonder wijziging: "geen wijziging"
 - De remote van de clone is `git@github-ootes:tomootes/ootes-io-jekyll.git`. Die stond eerst op HTTPS.
 
 ## Nog te doen
