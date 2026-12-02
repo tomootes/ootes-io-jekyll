@@ -186,6 +186,10 @@ export function init() {
   const RIDGE = 3.4;
   const hw = W / 2;
   const hd = D / 2;
+  // Door opening in the front wall (z = +hd)
+  const DOOR_X0 = 0.55;
+  const DOOR_X1 = 1.65;
+  const DOOR_TOP = 2.0;
 
   function beam(a, b, mat = frameMat, radius = 0.03) {
     const dir = new THREE.Vector3().subVectors(b, a);
@@ -227,7 +231,10 @@ export function init() {
     return m;
   }
   glass(W, EAVE, 0, EAVE / 2, -hd);
-  glass(W, EAVE, 0, EAVE / 2, hd);
+  // Front wall (z = +hd): split around the door opening
+  glass(DOOR_X0 + hw, EAVE, (-hw + DOOR_X0) / 2, EAVE / 2, hd); // panel left of door
+  glass(hw - DOOR_X1, EAVE, (DOOR_X1 + hw) / 2, EAVE / 2, hd); // panel right of door
+  glass(DOOR_X1 - DOOR_X0, EAVE - DOOR_TOP, (DOOR_X0 + DOOR_X1) / 2, (DOOR_TOP + EAVE) / 2, hd); // transom above door
   glass(D, EAVE, -hw, EAVE / 2, 0, Math.PI / 2);
   glass(D, EAVE, hw, EAVE / 2, 0, Math.PI / 2);
   const slopeLen = Math.hypot(hd, RIDGE - EAVE);
@@ -237,6 +244,63 @@ export function init() {
   roofBack.rotation.order = "YZX";
   const roofFront = glass(slopeLen, W, 0, roofY, hd / 2, Math.PI / 2, -roofAngle);
   roofFront.rotation.order = "YZX";
+
+  // Door: frame around the opening + glass pane swung open on its hinge
+  const doorW = DOOR_X1 - DOOR_X0;
+  beam(V(DOOR_X0, 0, hd), V(DOOR_X0, DOOR_TOP, hd)); // left jamb
+  beam(V(DOOR_X1, 0, hd), V(DOOR_X1, DOOR_TOP, hd)); // right jamb
+  beam(V(DOOR_X0, DOOR_TOP, hd), V(DOOR_X1, DOOR_TOP, hd)); // header
+
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(DOOR_X0, 0, hd);
+  doorPivot.rotation.y = -1.85; // swung open toward the viewer, outside
+  const doorW2 = doorW - 0.04;
+  const doorH2 = DOOR_TOP - 0.04;
+  // Frame members
+  const jambL = new THREE.Mesh(new THREE.BoxGeometry(0.05, doorH2, 0.05), frameMat);
+  jambL.position.set(0.025, doorH2 / 2, 0);
+  const jambR = new THREE.Mesh(new THREE.BoxGeometry(0.05, doorH2, 0.05), frameMat);
+  jambR.position.set(doorW2 - 0.025, doorH2 / 2, 0);
+  const railB = new THREE.Mesh(new THREE.BoxGeometry(doorW2, 0.05, 0.05), frameMat);
+  railB.position.set(doorW2 / 2, 0.025, 0);
+  const railM = new THREE.Mesh(new THREE.BoxGeometry(doorW2, 0.05, 0.05), frameMat);
+  railM.position.set(doorW2 / 2, doorH2 * 0.45, 0);
+  const railT = new THREE.Mesh(new THREE.BoxGeometry(doorW2, 0.05, 0.05), frameMat);
+  railT.position.set(doorW2 / 2, doorH2 - 0.025, 0);
+  for (const m of [jambL, jambR, railB, railM, railT]) {
+    m.castShadow = true;
+    doorPivot.add(m);
+  }
+  // Glass panes (lower panel + upper, split by the mid rail)
+  const paneLow = new THREE.Mesh(
+    new THREE.PlaneGeometry(doorW2 - 0.1, doorH2 * 0.45 - 0.08),
+    glassMat
+  );
+  paneLow.position.set(doorW2 / 2, doorH2 * 0.225, 0);
+  const paneUp = new THREE.Mesh(
+    new THREE.PlaneGeometry(doorW2 - 0.1, doorH2 * 0.5 - 0.1),
+    glassMat
+  );
+  paneUp.position.set(doorW2 / 2, doorH2 * 0.45 + (doorH2 * 0.5 - 0.08) / 2, 0);
+  doorPivot.add(paneLow, paneUp);
+  // Handle on the outer edge
+  const handleBar = new THREE.Mesh(
+    new THREE.BoxGeometry(0.03, 0.22, 0.03),
+    new THREE.MeshStandardMaterial({ color: 0x39424c, metalness: 0.9, roughness: 0.35 })
+  );
+  handleBar.position.set(doorW2 - 0.08, doorH2 * 0.5, 0.045);
+  doorPivot.add(handleBar);
+  greenhouse.add(doorPivot);
+
+  // Step in front of the door
+  const step = new THREE.Mesh(
+    new THREE.BoxGeometry(doorW + 0.3, 0.09, 0.42),
+    new THREE.MeshStandardMaterial({ color: 0x22302a, roughness: 0.95 })
+  );
+  step.position.set((DOOR_X0 + DOOR_X1) / 2, 0.045, hd + 0.3);
+  step.castShadow = true;
+  step.receiveShadow = true;
+  greenhouse.add(step);
 
   scene.add(greenhouse);
 
