@@ -1,10 +1,11 @@
 import * as THREE from "three";
 
 /*
- * Hero3d — a living 3D greenhouse for the homepage hero.
+ * Hero3d — a living 3D greenhouse for the /greenhouse page.
  * Everything is built procedurally (no textures, models or other assets):
  * a glass greenhouse, a full IBC 1000L watering tank, tomato plants inside,
- * grapevines on the outside, and cyberpunk neon trim under a warm midday sky.
+ * grapevines on the outside, a wheelbarrow with a fresh harvest — in a
+ * solarpunk vein, under a warm midday sky.
  */
 
 export function init() {
@@ -141,6 +142,9 @@ export function init() {
       // Keep the greenhouse footprint + margin clear: the inside is an enclosed
       // room with soil beds, so grass only grows on the outside of the glass
       if (Math.abs(x) < 3.7 && Math.abs(z) < 2.9) continue;
+      // Keep the objects that sit on the grass clear too (wheelbarrow, carrot bed)
+      if (((x - 2.2) / 1.1) ** 2 + ((z - 2.9) / 0.9) ** 2 < 1) continue;
+      if ((x + 2.3) ** 2 + (z - 2.4) ** 2 < 1.1) continue;
       const s = 0.65 + Math.random() * 1.0;
       pos.set(x, 0, z);
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI);
@@ -545,6 +549,274 @@ export function init() {
   tomatoPlant(1.5, -0.35, 1.0);
   tomatoPlant(2.2, 0.6, 0.85);
   tomatoPlant(0.7, 0.85, 0.9);
+
+  /* ------------------------------------------------------------------ */
+  /* "Just been working here": wheelbarrow, carrot bed, watering can     */
+  /* ------------------------------------------------------------------ */
+
+  const trayMat = new THREE.MeshStandardMaterial({
+    color: 0x9fb0a5,
+    metalness: 0.55,
+    roughness: 0.42,
+  });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.85 });
+  const gripMat = new THREE.MeshStandardMaterial({
+    color: 0x39424c,
+    metalness: 0.6,
+    roughness: 0.6,
+  });
+  const barrowWheelMat = new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.8 });
+  const carrotBodyMat = new THREE.MeshStandardMaterial({ color: 0xe8722a, roughness: 0.6 });
+  const carrotTopMat = new THREE.MeshStandardMaterial({ color: 0x7fae4d, roughness: 0.9 });
+
+  // Barrel (wheelbarrow) sits on the grass in front of the right gable
+  const barrow = new THREE.Group();
+  function tube(a, b, mat, r = 0.02, parent = barrow) {
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = dir.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 7), mat);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  }
+  {
+    // Tray: extruded trapezoid, wider at the back (handles) than at the front (wheel)
+    function trayShape(f) {
+      const s = new THREE.Shape();
+      s.moveTo(-0.5 * f, -0.31 * f);
+      s.lineTo(0.5 * f, -0.2 * f);
+      s.lineTo(0.5 * f, 0.2 * f);
+      s.lineTo(-0.5 * f, 0.31 * f);
+      s.closePath();
+      return s;
+    }
+    const trayFloor = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(trayShape(1), { depth: 0.035, bevelEnabled: false }),
+      trayMat
+    );
+    trayFloor.geometry.rotateX(-Math.PI / 2);
+    trayFloor.position.y = 0.36;
+    trayFloor.castShadow = true;
+    barrow.add(trayFloor);
+
+    // Walls, following the same tapered outline
+    const hWall = 0.28;
+    const yWall = 0.395 + hWall / 2;
+    for (const s of [-1, 1]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(1.006, hWall, 0.03), trayMat);
+      wall.position.set(0, yWall, s * 0.255);
+      wall.rotation.y = s * 0.109;
+      wall.castShadow = true;
+      barrow.add(wall);
+    }
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(0.03, hWall, 0.62), trayMat);
+    backWall.position.set(-0.5, yWall, 0);
+    backWall.rotation.z = 0.1;
+    backWall.castShadow = true;
+    const frontWall = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.4), trayMat);
+    frontWall.position.set(0.5, 0.5, 0);
+    frontWall.rotation.z = -0.25;
+    frontWall.castShadow = true;
+    barrow.add(backWall, frontWall);
+
+    // Fresh soil in the tray
+    const traySoil = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(trayShape(0.92), { depth: 0.05, bevelEnabled: false }),
+      soilMat
+    );
+    traySoil.geometry.rotateX(-Math.PI / 2);
+    traySoil.position.y = 0.4;
+    traySoil.receiveShadow = true;
+    barrow.add(traySoil);
+
+    // Wheel, hub, fender, axle supports
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.11, 18), barrowWheelMat);
+    wheel.geometry.rotateX(Math.PI / 2);
+    wheel.position.set(0.58, 0.17, 0);
+    wheel.castShadow = true;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.17, 10), gripMat);
+    hub.geometry.rotateX(Math.PI / 2);
+    hub.position.copy(wheel.position);
+    const fender = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.024, 8, 18, Math.PI), trayMat);
+    fender.position.copy(wheel.position);
+    fender.castShadow = true;
+    barrow.add(wheel, hub, fender);
+    tube(V(0.44, 0.37, -0.16), V(0.58, 0.17, -0.09));
+    tube(V(0.44, 0.37, 0.16), V(0.58, 0.17, 0.09));
+
+    // Rear legs
+    tube(V(-0.46, 0.37, -0.27), V(-0.6, 0.03, -0.34));
+    tube(V(-0.46, 0.37, 0.27), V(-0.6, 0.03, 0.34));
+
+    // Handles with rubber grips (low, tucked — parked, not being pushed)
+    for (const s of [-1, 1]) {
+      const a = V(-0.46, 0.5, s * 0.29);
+      const tip = V(-1.0, 0.62, s * 0.34);
+      tube(a, tip);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.26, 10), gripMat);
+      grip.position.lerpVectors(a, tip, 0.82);
+      grip.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0),
+        new THREE.Vector3().subVectors(tip, a).normalize()
+      );
+      grip.castShadow = true;
+      barrow.add(grip);
+    }
+
+    // A harvest pile of carrots left inside, tops up
+    for (let i = 0; i < 5; i++) {
+      const c = new THREE.Group();
+      const root = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.3, 8), carrotBodyMat);
+      root.rotation.x = Math.PI; // tip down
+      root.castShadow = true;
+      const tuft = new THREE.Group();
+      for (let k = 0; k < 4; k++) {
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.15, 4), carrotTopMat);
+        blade.geometry.translate(0, 0.075, 0);
+        blade.rotation.x = (Math.random() - 0.5) * 0.9;
+        blade.rotation.y = k * 0.9 + Math.random() * 0.5;
+        tuft.add(blade);
+      }
+      tuft.position.y = 0.16;
+      c.add(root, tuft);
+      c.rotation.set(
+        Math.PI / 2 + (Math.random() - 0.5) * 0.35,
+        Math.random() * Math.PI * 2,
+        (Math.random() - 0.5) * 0.3
+      );
+      c.position.set(-0.3 + Math.random() * 0.35, 0.48, (Math.random() - 0.5) * 0.28);
+      barrow.add(c);
+    }
+  }
+  barrow.position.set(2.0, 0, 2.85);
+  barrow.rotation.y = -2.68; // wheel side toward the door, handles out onto the lawn
+  scene.add(barrow);
+
+  // Carrot bed: a small raised planter laid out in tidy rows, left of the door
+  const carrotBed = new THREE.Group();
+  {
+    const plankM = (w, d, x, z) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.15, d), woodMat);
+      p.position.set(x, 0.075, z);
+      p.castShadow = true;
+      p.receiveShadow = true;
+      carrotBed.add(p);
+    };
+    plankM(1.3, 0.07, 0, -0.34);
+    plankM(1.3, 0.07, 0, 0.34);
+    plankM(0.07, 0.61, -0.615, 0);
+    plankM(0.07, 0.61, 0.615, 0);
+    const bedSoil = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.06, 0.61), soilMat);
+    bedSoil.position.y = 0.14;
+    bedSoil.receiveShadow = true;
+    carrotBed.add(bedSoil);
+
+    // Two rows of feathery carrot tops (instanced: one draw call)
+    const bladeGeo = new THREE.ConeGeometry(0.016, 0.16, 4);
+    bladeGeo.translate(0, 0.08, 0);
+    bladeGeo.scale(1, 1, 0.5);
+    const ROWS = 2, COLS = 6, BLADES = 4;
+    const tops = new THREE.InstancedMesh(bladeGeo, carrotTopMat, ROWS * COLS * BLADES);
+    {
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const p = new THREE.Vector3();
+      const sc = new THREE.Vector3();
+      const col = new THREE.Color();
+      const eul = new THREE.Euler();
+      let n = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let ci = 0; ci < COLS; ci++) {
+          const tx = -0.45 + ci * 0.18 + (Math.random() - 0.5) * 0.04;
+          const tz = (r === 0 ? -0.16 : 0.16) + (Math.random() - 0.5) * 0.05;
+          const baseS = 0.85 + Math.random() * 0.4;
+          for (let b = 0; b < BLADES; b++) {
+            eul.set(
+              (Math.random() - 0.5) * 0.5,
+              Math.random() * Math.PI * 2,
+              (Math.random() - 0.5) * 0.5
+            );
+            q.setFromEuler(eul);
+            p.set(tx + (Math.random() - 0.5) * 0.03, 0.15, tz + (Math.random() - 0.5) * 0.03);
+            sc.setScalar(baseS * (0.8 + Math.random() * 0.5));
+            m.compose(p, q, sc);
+            tops.setMatrixAt(n, m);
+            col.setHSL(0.25 + Math.random() * 0.06, 0.55, 0.38 + Math.random() * 0.15);
+            tops.setColorAt(n, col);
+            n++;
+          }
+        }
+      }
+      tops.count = n;
+      tops.instanceMatrix.needsUpdate = true;
+      if (tops.instanceColor) tops.instanceColor.needsUpdate = true;
+    }
+    tops.castShadow = true;
+    carrotBed.add(tops);
+
+    // A few roots still showing at the surface
+    for (let i = 0; i < 4; i++) {
+      const peek = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 7), carrotBodyMat);
+      peek.rotation.x = Math.PI;
+      peek.position.set(
+        -0.4 + Math.random() * 0.8,
+        0.17,
+        (Math.random() < 0.5 ? -0.16 : 0.16) + (Math.random() - 0.5) * 0.06
+      );
+      carrotBed.add(peek);
+    }
+
+    // A hand trowel resting on the soil — work stopped a moment ago
+    const trowel = new THREE.Group();
+    const tHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 8), woodMat);
+    tHandle.castShadow = true;
+    const tBlade = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.13, 10), gridMat);
+    tBlade.scale.set(1, 1, 0.4);
+    tBlade.position.y = -0.16;
+    tBlade.rotation.x = Math.PI;
+    tHandle.position.y = 0.02;
+    trowel.add(tHandle, tBlade);
+    trowel.position.set(0.32, 0.21, 0.14);
+    trowel.rotation.set(1.35, -0.6, 0);
+    carrotBed.add(trowel);
+  }
+  carrotBed.position.set(-2.3, 0, 2.4);
+  carrotBed.rotation.y = 0.35;
+  scene.add(carrotBed);
+
+  // Watering can by the door step, spout aimed at the beds inside
+  const wateringCan = new THREE.Group();
+  {
+    const canMat = new THREE.MeshStandardMaterial({
+      color: 0xb8c4bc,
+      metalness: 0.65,
+      roughness: 0.35,
+    });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.125, 0.26, 14), canMat);
+    body.position.y = 0.13;
+    body.castShadow = true;
+    wateringCan.add(body);
+    // Spout: tube up the side, rose head exactly at its tip, aligned with it
+    const spoutFrom = V(0.08, 0.1, 0);
+    const spoutTo = V(0.26, 0.27, 0);
+    tube(spoutFrom, spoutTo, canMat, 0.024, wateringCan);
+    const spoutDir = new THREE.Vector3().subVectors(spoutTo, spoutFrom).normalize();
+    const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.04, 14), canMat);
+    rose.position.copy(spoutTo).addScaledVector(spoutDir, 0.02);
+    rose.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), spoutDir);
+    rose.castShadow = true;
+    wateringCan.add(rose);
+    // Top handle: semicircle arching over the body
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 6, 14, Math.PI), canMat);
+    handle.position.y = 0.26;
+    handle.castShadow = true;
+    wateringCan.add(handle);
+  }
+  wateringCan.position.set(-1.15, 0, 2.6);
+  wateringCan.rotation.y = -0.3;
+  scene.add(wateringCan);
 
   /* ------------------------------------------------------------------ */
   /* Grapevines outside (front wall, above the eaves)                   */
