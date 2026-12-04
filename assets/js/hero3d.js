@@ -4,8 +4,8 @@ import * as THREE from "three";
  * Hero3d — a living 3D greenhouse for the /greenhouse page.
  * Everything is built procedurally (no textures, models or other assets):
  * a glass greenhouse, a full IBC 1000L watering tank, tomato plants inside,
- * grapevines on the outside, a wheelbarrow with a fresh harvest — in a
- * solarpunk vein, under a warm midday sky.
+ * grapevines on the outside, a wheelbarrow with a fresh harvest — solarpunk:
+ * everything runs on the sun, under a warm midday sky.
  */
 
 export function init() {
@@ -45,10 +45,10 @@ export function init() {
   const lookTarget = new THREE.Vector3(0, 1.5, 0);
 
   /* ------------------------------------------------------------------ */
-  /* Lights: warm midday sun + cyberpunk neon fills                     */
+  /* Lights: warm midday sun + soft canopy/earth bounce                  */
   /* ------------------------------------------------------------------ */
 
-  scene.add(new THREE.HemisphereLight(0xdff1ff, 0x24382c, 0.55));
+  scene.add(new THREE.HemisphereLight(0xdff1ff, 0x3c4a33, 0.55));
 
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
   sun.position.set(5, 8, 4);
@@ -64,20 +64,21 @@ export function init() {
   sun.target.position.set(0, 1, 0);
   scene.add(sun, sun.target);
 
-  const neonCyan = new THREE.PointLight(0x00e5ff, 10, 8);
-  neonCyan.position.set(0, 3.3, 0);
-  const neonMagenta = new THREE.PointLight(0xff3fa4, 6, 7);
-  neonMagenta.position.set(0, 2.05, 2.3);
-  scene.add(neonCyan, neonMagenta);
+  // Soft fills: dappled daylight from the roof canopy + warm bounce off the beds
+  const canopyFill = new THREE.PointLight(0xfff6dd, 10, 9, 2);
+  canopyFill.position.set(0, 3.1, 0.4);
+  const earthFill = new THREE.PointLight(0xffd9a8, 6, 7, 2);
+  earthFill.position.set(0, 1.1, 1.9);
+  scene.add(canopyFill, earthFill);
 
   /* ------------------------------------------------------------------ */
-  /* Ground: dark cyber grid                                            */
+  /* Ground: packed earth + lawn under a warm sun                        */
   /* ------------------------------------------------------------------ */
 
-  const groundMap = makeGridTexture();
+  const groundMap = makeGroundTexture();
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(70, 70),
-    new THREE.MeshStandardMaterial({ map: groundMap, roughness: 0.92, metalness: 0.05 })
+    new THREE.MeshStandardMaterial({ map: groundMap, roughness: 0.95, metalness: 0.0 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -143,7 +144,7 @@ export function init() {
       // room with soil beds, so grass only grows on the outside of the glass
       if (Math.abs(x) < 3.7 && Math.abs(z) < 2.9) continue;
       // Keep the objects that sit on the grass clear too (wheelbarrow, carrot bed)
-      if (((x - 2.2) / 1.1) ** 2 + ((z - 2.9) / 0.9) ** 2 < 1) continue;
+      if (((x - 1.9) / 1.2) ** 2 + ((z - 2.8) / 1.0) ** 2 < 1) continue;
       if ((x + 2.3) ** 2 + (z - 2.4) ** 2 < 1.1) continue;
       const s = 0.65 + Math.random() * 1.0;
       pos.set(x, 0, z);
@@ -152,7 +153,7 @@ export function init() {
       m.compose(pos, q, scl);
       grass.setMatrixAt(placed, m);
       // Natural green spread, some slightly yellowed
-      col.setHSL(0.24 + Math.random() * 0.08, 0.45 + Math.random() * 0.25, 0.26 + Math.random() * 0.16);
+      col.setHSL(0.22 + Math.random() * 0.09, 0.42 + Math.random() * 0.25, 0.24 + Math.random() * 0.15);
       grass.setColorAt(placed, col);
       placed++;
     }
@@ -402,12 +403,12 @@ export function init() {
   handle.position.set(0, baseY + S + 0.09, 0);
   ibc.add(handle);
 
-  // Spigot on the front
+  // Spigot on the front, offset right of center (pump + label take the middle)
   const spigot = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 8), gridMat);
-  spigot.position.set(0, baseY + 0.06, S / 2 + 0.11);
+  spigot.position.set(0.3, baseY + 0.06, S / 2 + 0.11);
   ibc.add(spigot);
   const spigotHandle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.03), gridMat);
-  spigotHandle.position.set(0, baseY + 0.13, S / 2 + 0.11);
+  spigotHandle.position.set(0.3, baseY + 0.13, S / 2 + 0.11);
   ibc.add(spigotHandle);
 
   // "1000 L" label on the front face
@@ -415,7 +416,7 @@ export function init() {
     new THREE.PlaneGeometry(0.52, 0.26),
     new THREE.MeshBasicMaterial({ map: makeTextLabelTexture("1000 L"), transparent: true })
   );
-  label.position.set(0, center.y + 0.1, S / 2 + 0.006);
+  label.position.set(0, center.y - 0.3, S / 2 + 0.006);
   ibc.add(label);
 
   // Water surface shimmer: a thin translucent disc on top of the water
@@ -433,7 +434,7 @@ export function init() {
   const dropMat = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.9 });
   for (let i = 0; i < 3; i++) {
     const drop = new THREE.Mesh(dropGeo, dropMat);
-    drop.position.set(0, baseY - 0.02 - i * 0.09, S / 2 + 0.11);
+    drop.position.set(0.3, baseY - 0.02 - i * 0.09, S / 2 + 0.11);
     ibc.add(drop);
     drops.push({ mesh: drop, offset: i / 3 });
   }
@@ -442,16 +443,174 @@ export function init() {
   ibc.rotation.y = 0.18;
   scene.add(ibc);
 
-  // Hose from the spigot to the tomato plants
-  const hoseStart = ibc.localToWorld(V(0, baseY + 0.02, S / 2 + 0.22));
+  /* ------------------------------------------------------------------ */
+  /* Solar: roof panels → charge controller → automatic pump on the IBC   */
+  /*                                                                      */
+  /* Everything here runs on the sun. Four framed panels on the roof feed  */
+  /* a small charge-controller post at the back-left, which drives the     */
+  /* auto pump bolted to the front of the IBC tote. A single conduit runs  */
+  /* panel → controller → ground → pump.                                  */
+  /* ------------------------------------------------------------------ */
+
+  const panelMat = new THREE.MeshStandardMaterial({
+    map: makePanelTexture(),
+    color: 0xffffff,
+    roughness: 0.45,
+    metalness: 0.35,
+  });
+  const aluMat = new THREE.MeshStandardMaterial({
+    color: 0xb9c2c9,
+    metalness: 0.8,
+    roughness: 0.35,
+  });
+  const conduitMat = new THREE.MeshStandardMaterial({
+    color: 0x33383d,
+    roughness: 0.6,
+  });
+  const controllerMat = new THREE.MeshStandardMaterial({
+    color: 0x6a747c,
+    metalness: 0.7,
+    roughness: 0.35,
+  });
+  const pumpMat = new THREE.MeshStandardMaterial({
+    color: 0x4a5560,
+    metalness: 0.7,
+    roughness: 0.4,
+  });
+  const ledGlow = new THREE.MeshStandardMaterial({
+    color: 0x1f2933,
+    emissive: 0x2fae5f,
+    emissiveIntensity: 0.7,
+  });
+
+  // Roof surface height, by depth (back slope z<0, front slope z>0)
+  const roofYAt = (z) =>
+    z <= 0
+      ? EAVE + (RIDGE - EAVE) * ((z + hd) / hd)
+      : EAVE + (RIDGE - EAVE) * ((hd - z) / hd);
+
+  function roofPanel(x, z, isBack) {
+    const g = new THREE.Group();
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.03, 0.8), panelMat);
+    slab.castShadow = true;
+    g.add(slab);
+    // Aluminium frame
+    for (const s of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.032, 0.05), aluMat);
+      rail.position.set(0, 0, s * 0.425);
+      g.add(rail);
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.032, 0.8), aluMat);
+      side.position.set(s * 0.465, 0, 0);
+      g.add(side);
+    }
+    // Two mounting legs down into the roof (slightly buried — no float)
+    for (const s of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.06), aluMat);
+      leg.position.set(s * 0.33, -0.09, 0);
+      g.add(leg);
+    }
+    g.position.set(x, roofYAt(z) + 0.1, z);
+    g.rotation.x = isBack ? -roofAngle : roofAngle;
+    scene.add(g);
+    return g;
+  }
+  // Two panels on each slope, staggered around the ridge
+  roofPanel(-2.2, -0.6, true);
+  roofPanel(-0.9, -0.6, true);
+  roofPanel(0.9, 0.6, false);
+  roofPanel(2.2, 0.6, false);
+
+  // Charge controller on a short post at the back-left interior
+  const controller = new THREE.Group();
+  {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.05), aluMat);
+    post.position.y = 0.75;
+    post.castShadow = true;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.24), aluMat);
+    base.position.y = 0.025;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.14), controllerMat);
+    box.position.y = 1.62;
+    box.castShadow = true;
+    // Small status windows on the viewer-facing side (the bright one pulses)
+    for (let i = 0; i < 2; i++) {
+      const mat =
+        i === 0
+          ? ledGlow
+          : new THREE.MeshStandardMaterial({
+              color: 0x1f2933,
+              emissive: 0x1b6b3a,
+              emissiveIntensity: 0.3,
+            });
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.01), mat);
+      win.position.set(-0.08 + i * 0.16, 1.66, 0.075);
+      controller.add(win);
+    }
+    controller.add(post, base, box);
+  }
+  controller.position.set(-2.4, 0, -0.9);
+  controller.rotation.y = 0.35; // face the viewer
+  scene.add(controller);
+
+  // Conduit: rear panel → controller → down the post → along the floor → pump
+  const pumpPointLocal = ibc.localToWorld(V(0.0, baseY + 0.78, S / 2 + 0.02));
+  const conduitCurve = new THREE.CatmullRomCurve3([
+    V(-2.2, 2.9, -0.95), // rear-edge of the back-left panel
+    V(-2.45, 2.3, -0.95),
+    V(-2.4, 1.74, -0.9), // top of the controller post
+    V(-2.4, 0.3, -0.9),
+    V(-2.8, 0.12, -0.85),
+    V(-2.82, 0.12, 1.5),
+    V(-2.0, 0.14, 1.8),
+    V(-1.62, 0.4, 1.5),
+    pumpPointLocal, // up to the auto pump on the tote
+  ]);
+  const conduit = new THREE.Mesh(new THREE.TubeGeometry(conduitCurve, 80, 0.016, 6), conduitMat);
+  conduit.castShadow = true;
+  scene.add(conduit);
+
+  // The automatic pump, bolted to the front of the IBC above the spigot line
+  const pump = new THREE.Group();
+  {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.14), pumpMat);
+    body.castShadow = true;
+    const inlet = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 0.08, 8),
+      conduitMat
+    );
+    inlet.rotation.x = Math.PI / 2;
+    inlet.position.set(0, -0.06, -0.1);
+    const outlet = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.026, 0.026, 0.1, 8),
+      conduitMat
+    );
+    outlet.position.set(0, 0.16, 0);
+    // A little green "running" LED
+    const led = new THREE.Mesh(
+      new THREE.SphereGeometry(0.014, 8, 8),
+      new THREE.MeshStandardMaterial({
+        color: 0x2fae5f,
+        emissive: 0x2fae5f,
+        emissiveIntensity: 0.9,
+      })
+    );
+    led.position.set(0.07, 0.09, 0.075);
+    pump.add(body, inlet, outlet, led);
+  }
+  pump.position.copy(pumpPointLocal);
+  scene.add(pump);
+
+  // Hose from the pump outlet, laid along the floor to the tomato row
+  const pumpOutlet = pump.position.clone().add(V(0, 0.16, 0));
   const hoseCurve = new THREE.CatmullRomCurve3([
-    hoseStart,
-    hoseStart.clone().add(V(0.5, -0.12, 0.7)),
-    V(0.4, 0.03, 0.35).applyMatrix4(new THREE.Matrix4().makeTranslation(0, 0, 0)),
-    V(0.9, 0.05, 0.1),
+    pumpOutlet,
+    V(-1.35, 0.3, 1.35),
+    V(-1.1, 0.06, 1.65),
+    V(0.1, 0.05, 1.7),
+    V(0.9, 0.05, 1.35),
+    V(1.02, 0.06, 1.15),
   ]);
   const hose = new THREE.Mesh(
-    new THREE.TubeGeometry(hoseCurve, 32, 0.022, 6),
+    new THREE.TubeGeometry(hoseCurve, 40, 0.022, 6),
     new THREE.MeshStandardMaterial({ color: 0x2e7d4f, roughness: 0.7 })
   );
   hose.castShadow = true;
@@ -465,10 +624,10 @@ export function init() {
   const leafMatA = new THREE.MeshStandardMaterial({ color: 0x3f8f3f, roughness: 0.85 });
   const leafMatB = new THREE.MeshStandardMaterial({ color: 0x54a24a, roughness: 0.85 });
   const tomatoMat = new THREE.MeshStandardMaterial({
-    color: 0xd43a2a,
-    roughness: 0.3,
-    emissive: 0x47100a,
-    emissiveIntensity: 0.35,
+    color: 0xc03325,
+    roughness: 0.35,
+    emissive: 0x38100a,
+    emissiveIntensity: 0.22,
   });
   const soilMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 });
   const stakeMat = new THREE.MeshStandardMaterial({ color: 0x8a6a3f, roughness: 0.9 });
@@ -690,8 +849,9 @@ export function init() {
       barrow.add(c);
     }
   }
-  barrow.position.set(2.0, 0, 2.85);
+  barrow.position.set(1.6, 0, 2.75);
   barrow.rotation.y = -2.68; // wheel side toward the door, handles out onto the lawn
+  barrow.scale.setScalar(0.8); // hand-cart sized; keeps the long handles in frame
   scene.add(barrow);
 
   // Carrot bed: a small raised planter laid out in tidy rows, left of the door
@@ -823,10 +983,10 @@ export function init() {
   /* ------------------------------------------------------------------ */
 
   const grapeMat = new THREE.MeshStandardMaterial({
-    color: 0x5a2e6e,
-    roughness: 0.35,
-    emissive: 0x1d0b22,
-    emissiveIntensity: 0.5,
+    color: 0x6a3d78,
+    roughness: 0.5,
+    emissive: 0x0,
+    emissiveIntensity: 0,
   });
   const grapeGeo = new THREE.SphereGeometry(0.05, 8, 6);
 
@@ -877,43 +1037,29 @@ export function init() {
     sway(leaf, "z", 0.12, 1.6, i);
   }
   grapeCluster(scene, vineCurve.getPoint(0.16).add(V(0, -0.05, 0)));
+  grapeCluster(scene, vineCurve.getPoint(0.3).add(V(0, -0.05, 0)));
   grapeCluster(scene, vineCurve.getPoint(0.42).add(V(0, -0.05, 0)));
-  grapeCluster(scene, vineCurve.getPoint(0.7).add(V(0, -0.05, 0)));
   grapeCluster(scene, vineCurve.getPoint(0.9).add(V(0, -0.05, 0)));
 
   /* ------------------------------------------------------------------ */
-  /* Cyberpunk dressing: neon trim + flickering sign                    */
+  /* Solarpunk dressing: wooden hanging sign over the door               */
   /* ------------------------------------------------------------------ */
 
-  const neonCyanMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
-  const neonPinkMat = new THREE.MeshBasicMaterial({ color: 0xff3fa4 });
-
-  function neonStrip(w, h, d, x, y, z, mat) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    strip.position.set(x, y, z);
-    scene.add(strip);
-    return strip;
-  }
-
-  const ridgeNeon = neonStrip(W, 0.05, 0.05, 0, RIDGE + 0.1, 0, neonCyanMat);
-  neonStrip(W, 0.04, 0.04, 0, EAVE + 0.06, hd + 0.06, neonPinkMat);
-  neonStrip(W, 0.04, 0.04, 0, EAVE + 0.06, -hd - 0.06, neonPinkMat);
-
-  // Flickering neon sign hanging above the ridge
+  // A small hand-lettered sign hung from the front gable above the door
   const signMat = new THREE.MeshBasicMaterial({
     map: makeSignTexture(),
     transparent: true,
   });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.32), signMat);
-  sign.position.set(0, 2.85, 0);
+  sign.position.set((DOOR_X0 + DOOR_X1) / 2, 2.14, hd + 0.05);
   scene.add(sign);
-  // Hangers from the ridge to the sign corners
+  // Hangers from the eave beam to the sign's top corners
   for (const sx of [-0.52, 0.52]) {
     const hanger = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.008, 0.008, 0.38, 5),
-      frameMat
+      new THREE.CylinderGeometry(0.008, 0.008, 0.3, 5),
+      new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.9 })
     );
-    hanger.position.set(sx, 3.14, 0);
+    hanger.position.set((DOOR_X0 + DOOR_X1) / 2 + sx, 2.32, hd + 0.05);
     scene.add(hanger);
   }
 
@@ -949,10 +1095,8 @@ export function init() {
 
   let baseDistance = 5.6;
   let mouse = { x: 0, y: 0 }; // target
-  let mouseSmooth = { x: 0, y: 0 };
+  let mouseSmooth = { x: 0, y: 0 }; // eased target
   let visible = true;
-  let flickerUntil = 0;
-  let signOn = true;
 
   function onResize() {
     const w = container.clientWidth || container.offsetWidth || window.innerWidth;
@@ -1003,20 +1147,11 @@ export function init() {
       s.obj.rotation[s.axis] = s.base + Math.sin(t * s.speed + s.phase) * s.amp;
     }
 
-    // Neon pulse + sign flicker
-    neonCyan.intensity = 8 + Math.sin(t * 2.1) * 3;
-    neonMagenta.intensity = 5 + Math.cos(t * 1.7) * 1.8;
-    ridgeNeon.material.color.setHSL(0.5, 1, 0.55 + Math.sin(t * 2.1) * 0.15);
-    if (t >= flickerUntil) {
-      if (!signOn && Math.random() < 0.5) {
-        signOn = true;
-        flickerUntil = t + 0.15 + Math.random() * 1.6;
-      } else if (signOn) {
-        signOn = false;
-        flickerUntil = t + 0.03 + Math.random() * 0.05;
-      }
-    }
-    signMat.opacity = signOn ? 1 : 0.15;
+    // Gentle sun shimmer through the glass (no hard pulse — it's a lazy day)
+    canopyFill.intensity = 10 + Math.sin(t * 0.7) * 0.8;
+    earthFill.intensity = 6 + Math.sin(t * 0.5 + 1.2) * 0.5;
+    // The charge controller's "sun is in" LED breathes
+    ledGlow.emissiveIntensity = 0.55 + Math.sin(t * 2.2) * 0.3;
 
     // Water shimmer + drip
     waterMat.emissiveIntensity = 0.15 + Math.sin(t * 1.3) * 0.07;
@@ -1099,26 +1234,43 @@ function makeSkyTexture() {
   });
 }
 
-function makeGridTexture() {
+function makeGroundTexture() {
+  // Packed earth and worn lawn, no neon grid — warm, sun-dried, a little patchy
   const tex = makeCanvasTexture(512, 512, (ctx) => {
-    ctx.fillStyle = "#15251d";
+    ctx.fillStyle = "#6f6a4f";
     ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = "#1f3d31";
-    ctx.lineWidth = 2;
-    for (let i = 0; i <= 512; i += 64) {
+    // Large soft blotches of grass vs bare earth
+    for (let i = 0; i < 260; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const r = 12 + Math.random() * 44;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const grassy = Math.random() < 0.5;
+      const base = grassy ? "105,118,62" : "122,108,72";
+      const a = 0.10 + Math.random() * 0.14;
+      g.addColorStop(0, `rgba(${base},${a})`);
+      g.addColorStop(1, `rgba(${base},0)`);
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, 512);
-      ctx.stroke();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Faint dry-crack / tread marks, subtle
+    ctx.strokeStyle = "rgba(58,50,34,0.10)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 40; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
       ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(512, i);
+      ctx.moveTo(x, y);
+      let px = x, py = y;
+      for (let s = 0; s < 4; s++) {
+        px += (Math.random() - 0.5) * 30;
+        py += (Math.random() - 0.5) * 30;
+        ctx.lineTo(px, py);
+      }
       ctx.stroke();
     }
-    // faint neon-major grid lines
-    ctx.strokeStyle = "rgba(0, 229, 255, 0.22)";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(0, 0, 512, 512);
   });
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
@@ -1141,19 +1293,62 @@ function makeTextLabelTexture(text) {
   });
 }
 
+function makePanelTexture() {
+  // Photovoltaic cell grid on an aluminium cell — dark blue with a faint sheen
+  const tex = makeCanvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = "#0f2a4a";
+    ctx.fillRect(0, 0, 256, 256);
+    const cols = 6, rows = 4;
+    const cw = 256 / cols, ch = 256 / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        ctx.fillStyle = `rgba(${30 + (c + r) % 3 * 8},${70 + (c + r) % 3 * 10},${120 + (c + r) % 3 * 14},1)`;
+        ctx.fillRect(c * cw + 2, r * ch + 2, cw - 4, ch - 4);
+      }
+    }
+    // Silver busbars between cells
+    ctx.strokeStyle = "rgba(200,210,220,0.5)";
+    ctx.lineWidth = 1.5;
+    for (let c = 0; c <= cols; c++) {
+      ctx.beginPath();
+      ctx.moveTo(c * cw, 0);
+      ctx.lineTo(c * cw, 256);
+      ctx.stroke();
+    }
+    for (let r = 0; r <= rows; r++) {
+      ctx.beginPath();
+      ctx.moveTo(0, r * ch);
+      ctx.lineTo(256, r * ch);
+      ctx.stroke();
+    }
+  });
+  return tex;
+}
+
 function makeSignTexture() {
   return makeCanvasTexture(512, 128, (ctx) => {
     ctx.clearRect(0, 0, 512, 128);
-    ctx.shadowColor = "#00e5ff";
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = "#8ff4ff";
-    ctx.font = "bold 54px monospace";
+    // Weathered wood plank
+    ctx.fillStyle = "#8a6a45";
+    ctx.fillRect(0, 0, 512, 128);
+    for (let i = 0; i < 6; i++) {
+      ctx.strokeStyle = `rgba(90,66,42,${0.25 + Math.random() * 0.2})`;
+      ctx.lineWidth = 1 + Math.random() * 1.5;
+      ctx.beginPath();
+      const y = Math.random() * 128;
+      ctx.moveTo(0, y);
+      ctx.lineTo(512, y + (Math.random() - 0.5) * 8);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(58,42,28,0.8)";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 506, 122);
+    // Hand-lettered green name
+    ctx.fillStyle = "#2f4a24";
+    ctx.font = "bold 52px serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("KWEKERIJ // 01", 256, 58);
-    ctx.shadowColor = "#ff3fa4";
-    ctx.fillStyle = "#ff9bd0";
-    ctx.fillRect(126, 92, 260, 5);
+    ctx.fillText("De Groene Kas", 256, 68);
   });
 }
 
