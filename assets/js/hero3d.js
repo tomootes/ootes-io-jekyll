@@ -307,6 +307,102 @@ export function init() {
   step.receiveShadow = true;
   greenhouse.add(step);
 
+  /* -- Frame refinement ------------------------------------------------- */
+  /* A real garden structure: concrete plinth, wood glass sills, gable    */
+  /* bracing, glazing bars on every pane, and rain gutters with a         */
+  /* downpipe.                                                             */
+  /* ------------------------------------------------------------------ */
+
+  const sillMat = new THREE.MeshStandardMaterial({
+    color: 0x7d6a52,
+    roughness: 0.9,
+  });
+  const concreteMat = new THREE.MeshStandardMaterial({
+    color: 0x9b9b93,
+    roughness: 0.95,
+  });
+  const gutterMat = new THREE.MeshStandardMaterial({
+    color: 0x8f979e,
+    metalness: 0.75,
+    roughness: 0.4,
+    side: THREE.DoubleSide,
+  });
+
+  // Low concrete plinth ring the whole structure stands on (posts sink into it)
+  const plinthBox = (w, d, x, z) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), concreteMat);
+    p.position.set(x, 0.06, z);
+    p.castShadow = true;
+    p.receiveShadow = true;
+    greenhouse.add(p);
+  };
+  plinthBox(W + 0.26, 0.16, 0, -hd - 0.05);
+  plinthBox(W + 0.26, 0.16, 0, hd + 0.05);
+  plinthBox(0.16, D + 0.26, -hw - 0.05, 0);
+  plinthBox(0.16, D + 0.26, hw + 0.05, 0);
+  // Wood sill plank just inside each glass line — the panes rest on it
+  const sill = (w, d, x, z, ry = 0) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.09, d), sillMat);
+    p.position.set(x, 0.045, z);
+    p.rotation.y = ry;
+    p.castShadow = true;
+    greenhouse.add(p);
+  };
+  sill(W, 0.12, 0, -hd + 0.06);
+  sill(W, 0.12, 0, hd - 0.06);
+  sill(D, 0.12, -hw + 0.06, 0, Math.PI / 2);
+  sill(D, 0.12, hw - 0.06, 0, Math.PI / 2);
+
+  // Gable bracing: diagonal from mid-rail corner up to the rafter
+  for (const x of [-hw, hw]) {
+    for (const sgn of [-1, 1]) {
+      const zb = sgn * hd;
+      const zr = sgn * (hd - 0.92);
+      const yr = EAVE + (RIDGE - EAVE) * ((hd - Math.abs(zr)) / hd);
+      beam(V(x, 1.02, zb), V(x, yr, zr), frameMat, 0.018);
+    }
+  }
+
+  // Glazing bars (muntins) on the long walls: upper field (mid rail → eave)
+  for (const x of [-2, -1, 0, 1, 2]) beam(V(x, 1.02, -hd), V(x, EAVE - 0.03, -hd), frameMat, 0.018);
+  for (const x of [-2, -1, 2]) beam(V(x, 1.02, hd), V(x, EAVE - 0.03, hd), frameMat, 0.018);
+  // One bar in the transom field above the door
+  beam(V((DOOR_X0 + DOOR_X1) / 2, DOOR_TOP + 0.03, hd), V((DOOR_X0 + DOOR_X1) / 2, EAVE - 0.03, hd), frameMat, 0.018);
+  // Lower field (sill → mid rail), every other bay
+  for (const x of [-2, 0, 2]) beam(V(x, 0.09, -hd), V(x, 0.98, -hd), frameMat, 0.018);
+  for (const x of [-2, 2]) beam(V(x, 0.09, hd), V(x, 0.98, hd), frameMat, 0.018);
+  // Roof glazing bars, eave up to the ridge, both slopes
+  for (const x of [-2, -1, 0, 1, 2]) {
+    beam(V(x, EAVE + 0.01, -hd), V(x, RIDGE - 0.01, 0), frameMat, 0.018);
+    beam(V(x, EAVE + 0.01, hd), V(x, RIDGE - 0.01, 0), frameMat, 0.018);
+  }
+
+  // Rain gutters under both long eaves (open-top half pipe) + fascia
+  const gutterGeo = new THREE.CylinderGeometry(0.07, 0.07, W + 0.2, 12, 1, true, 0, Math.PI);
+  gutterGeo.rotateZ(-Math.PI / 2); // axis along X, open side up
+  for (const z of [-hd + 0.02, hd - 0.02]) {
+    const g = new THREE.Mesh(gutterGeo, gutterMat);
+    g.position.set(0, EAVE - 0.08, z);
+    greenhouse.add(g);
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(W + 0.24, 0.025, 0.13), sillMat);
+    fascia.position.set(0, EAVE + 0.012, z);
+    fascia.castShadow = true;
+    greenhouse.add(fascia);
+  }
+  // Downpipe at the front-right corner, with a small top elbow into the gutter
+  {
+    const dpX = hw + 0.05;
+    const dpZ = hd + 0.08;
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, EAVE - 0.06, 10), gutterMat);
+    pipe.position.set(dpX, (EAVE - 0.12) / 2, dpZ);
+    pipe.castShadow = true;
+    greenhouse.add(pipe);
+    const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.12, 10), gutterMat);
+    elbow.rotation.x = Math.PI / 2;
+    elbow.position.set(dpX, EAVE - 0.13, hd - 0.02);
+    greenhouse.add(elbow);
+  }
+
   scene.add(greenhouse);
 
   /* ------------------------------------------------------------------ */
@@ -604,10 +700,10 @@ export function init() {
   const hoseCurve = new THREE.CatmullRomCurve3([
     pumpOutlet,
     V(-1.35, 0.3, 1.35),
-    V(-1.1, 0.06, 1.65),
-    V(0.1, 0.05, 1.7),
-    V(0.9, 0.05, 1.35),
-    V(1.02, 0.06, 1.15),
+    V(-1.0, 0.06, 1.7),
+    V(0.15, 0.05, 1.75),
+    V(1.05, 0.05, 1.45),
+    V(1.45, 0.06, 1.1), // end at the corner of the front-right tomato bed
   ]);
   const hose = new THREE.Mesh(
     new THREE.TubeGeometry(hoseCurve, 40, 0.022, 6),
@@ -623,18 +719,76 @@ export function init() {
   const stemMat = new THREE.MeshStandardMaterial({ color: 0x5b8c3e, roughness: 0.8 });
   const leafMatA = new THREE.MeshStandardMaterial({ color: 0x3f8f3f, roughness: 0.85 });
   const leafMatB = new THREE.MeshStandardMaterial({ color: 0x54a24a, roughness: 0.85 });
-  const tomatoMat = new THREE.MeshStandardMaterial({
-    color: 0xc03325,
-    roughness: 0.35,
-    emissive: 0x38100a,
-    emissiveIntensity: 0.22,
-  });
   const soilMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 });
   const stakeMat = new THREE.MeshStandardMaterial({ color: 0x8a6a3f, roughness: 0.9 });
 
   const leafGeo = new THREE.SphereGeometry(0.12, 7, 5);
   leafGeo.scale(1.4, 0.35, 1);
-  const tomatoGeo = new THREE.SphereGeometry(0.055, 8, 6);
+
+  /* Tomatoes in trusses: real 3-D fruits with a green star calyx and a
+     short pedicel, ripening by height — red low, orange mid, green up   */
+
+  function mergeGeos(parts) {
+    let total = 0;
+    for (const p of parts) total += p.attributes.position.count;
+    const pos = new Float32Array(total * 3);
+    const nor = new Float32Array(total * 3);
+    let off = 0;
+    for (const p of parts) {
+      pos.set(p.attributes.position.array, off);
+      nor.set(p.attributes.normal.array, off);
+      off += p.attributes.position.count * 3;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    return geo;
+  }
+
+  const tomatoGeo = new THREE.SphereGeometry(0.06, 8, 6);
+  tomatoGeo.scale(1, 0.86, 1);
+  // Five-lobe star calyx, merged into one buffer (one draw call per fruit)
+  const calyxGeo = (() => {
+    const parts = [];
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 - 0.4;
+      const lobe = new THREE.ConeGeometry(0.015, 0.055, 3);
+      const q = new THREE.Quaternion().setFromUnitVectors(
+        V(0, 1, 0),
+        V(Math.sin(a), -0.28, Math.cos(a)).normalize()
+      );
+      lobe.applyMatrix4(
+        new THREE.Matrix4()
+          .makeRotationFromQuaternion(q)
+          .setPosition(Math.sin(a) * 0.018, 0.05, Math.cos(a) * 0.018)
+      );
+      lobe.scale(1, 1, 0.55);
+      parts.push(lobe.toNonIndexed());
+    }
+    return mergeGeos(parts);
+  })();
+  const pedicelGeo = new THREE.CylinderGeometry(0.006, 0.009, 0.06, 4);
+  pedicelGeo.translate(0, 0.075, 0);
+
+  const tomatoMatRed = new THREE.MeshStandardMaterial({
+    color: 0xbe3423,
+    roughness: 0.3,
+    emissive: 0x2f0e08,
+    emissiveIntensity: 0.18,
+  });
+  const tomatoMatOrange = new THREE.MeshStandardMaterial({ color: 0xd4691d, roughness: 0.42 });
+  const tomatoMatGreen = new THREE.MeshStandardMaterial({ color: 0x6f9c38, roughness: 0.5 });
+  const calyxMat = new THREE.MeshStandardMaterial({ color: 0x4d7c2f, roughness: 0.7 });
+
+  function makeFruit(nodeY) {
+    const f = new THREE.Group();
+    const mat = nodeY < 0.45 ? tomatoMatRed : nodeY < 0.7 ? tomatoMatOrange : tomatoMatGreen;
+    const body = new THREE.Mesh(tomatoGeo, mat);
+    body.castShadow = true;
+    f.add(body, new THREE.Mesh(calyxGeo, calyxMat), new THREE.Mesh(pedicelGeo, calyxMat));
+    f.scale.setScalar(0.85 + Math.random() * 0.35);
+    return f;
+  }
 
   const swayers = [];
   function sway(obj, axis, amp, speed, phase = 0) {
@@ -654,48 +808,68 @@ export function init() {
     stake.position.set(0.18, 0.78, -0.1);
     plant.add(stake);
 
-    // Curved stem
+    // Curved stem leaning onto the stake
     const stemCurve = new THREE.CatmullRomCurve3([
       V(0, 0.12, 0),
       V(0.02, 0.4, 0.03),
       V(-0.03, 0.7, -0.02),
-      V(0.06, 1.0, 0.04),
-      V(0.02, 1.15, 0),
+      V(0.08, 1.0, -0.04),
+      V(0.16, 1.22, -0.08),
     ]);
     const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.02, 5), stemMat);
     stem.castShadow = true;
     plant.add(stem);
 
-    // Leaf tufts and tomatoes along the stem
+    // Leaf tufts and fruit trusses along the stem
     for (let i = 1; i <= 6; i++) {
       const y = 0.25 + i * 0.16;
+      const cx = Math.sin(i * 1.7) * 0.05;
+      const cz = Math.cos(i * 2.3) * 0.05;
       const tuft = new THREE.Group();
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < 5; k++) {
         const leaf = new THREE.Mesh(leafGeo, k % 2 ? leafMatA : leafMatB);
-        const a = (k / 4) * Math.PI * 2 + i;
+        const a = (k / 5) * Math.PI * 2 + i * 0.9;
         leaf.position.set(Math.cos(a) * 0.13, 0, Math.sin(a) * 0.13);
         leaf.rotation.set(Math.random() * 0.5 - 0.25, a, 0);
         leaf.scale.setScalar(0.8 + Math.random() * 0.5);
         leaf.castShadow = true;
         tuft.add(leaf);
       }
-      tuft.position.set(Math.sin(i * 1.7) * 0.05, y, Math.cos(i * 2.3) * 0.05);
+      tuft.position.set(cx, y, cz);
       plant.add(tuft);
       sway(tuft, "z", 0.08, 1.1 + Math.random() * 0.4, i);
 
-      for (let t = 0; t < 2; t++) {
-        if (Math.random() < 0.75) {
-          const tomato = new THREE.Mesh(tomatoGeo, tomatoMat);
-          const a = Math.random() * Math.PI * 2;
-          tomato.position.set(
-            tuft.position.x + Math.cos(a) * 0.1,
-            y - 0.09 - Math.random() * 0.05,
-            tuft.position.z + Math.sin(a) * 0.1
+      // A truss of fruit hangs under the leaf node; lower trusses carry most
+      const nTruss = [4, 4, 3, 2, 2, 1][i - 1];
+      for (let t = 0; t < nTruss; t++) {
+        if (Math.random() < 0.85) {
+          const a = t * 2.4 + i * 1.3;
+          const rad = 0.08 + Math.random() * 0.05;
+          const fruit = makeFruit(y);
+          fruit.position.set(
+            cx + Math.cos(a) * rad,
+            y - 0.11 - Math.random() * 0.04,
+            cz + Math.sin(a) * rad
           );
-          tomato.castShadow = true;
-          plant.add(tomato);
+          fruit.rotation.set(
+            0.12 + Math.random() * 0.1,
+            Math.random() * Math.PI * 2,
+            0.12 + Math.random() * 0.1
+          );
+          plant.add(fruit);
         }
       }
+    }
+
+    // Two string ties from stem to the stake, as in a real garden
+    for (const [ty, sx, sz] of [[0.55, -0.01, 0.02], [0.92, 0.04, -0.03]]) {
+      const a = V(sx, ty, sz);
+      const b = V(0.18, ty - 0.04, -0.1);
+      const dir = new THREE.Vector3().subVectors(b, a);
+      const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, dir.length(), 4), calyxMat);
+      tie.position.copy(a).add(b).multiplyScalar(0.5);
+      tie.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
+      plant.add(tie);
     }
 
     plant.position.set(x, 0, z);
@@ -705,9 +879,9 @@ export function init() {
     return plant;
   }
 
-  tomatoPlant(1.5, -0.35, 1.0);
-  tomatoPlant(2.2, 0.6, 0.85);
-  tomatoPlant(0.7, 0.85, 0.9);
+  tomatoPlant(0.6, -1.2, 1.0);
+  tomatoPlant(2.25, -1.15, 0.85);
+  tomatoPlant(2.0, 0.85, 0.9);
 
   /* ------------------------------------------------------------------ */
   /* "Just been working here": wheelbarrow, carrot bed, watering can     */
@@ -978,6 +1152,26 @@ export function init() {
   wateringCan.rotation.y = -0.3;
   scene.add(wateringCan);
 
+  /* Interior stepping-stone path, laid on the packed-earth floor: door
+     step, past the IBC, along the central aisle to the tomato beds — a
+     dry, sensible route through the work area (visible through the glass) */
+  const stoneGeo = new THREE.CylinderGeometry(0.2, 0.21, 0.04, 9);
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d8a80, roughness: 0.9 });
+  for (let i = 0; i < 7; i++) {
+    const u = (i + 0.5) / 7;
+    const st = new THREE.Mesh(stoneGeo, stoneMat);
+    st.position.set(
+      1.1 + (-0.7 - 1.1) * u + (Math.random() - 0.5) * 0.1,
+      0.02, // flat on the packed-earth floor
+      1.75 + (0.35 - 1.75) * u + (Math.random() - 0.5) * 0.12
+    );
+    st.rotation.y = Math.random() * Math.PI;
+    st.scale.set(0.85 + Math.random() * 0.3, 1, 0.7 + Math.random() * 0.3);
+    st.castShadow = true;
+    st.receiveShadow = true;
+    scene.add(st);
+  }
+
   /* ------------------------------------------------------------------ */
   /* Grapevines outside (front wall, above the eaves)                   */
   /* ------------------------------------------------------------------ */
@@ -1040,6 +1234,39 @@ export function init() {
   grapeCluster(scene, vineCurve.getPoint(0.3).add(V(0, -0.05, 0)));
   grapeCluster(scene, vineCurve.getPoint(0.42).add(V(0, -0.05, 0)));
   grapeCluster(scene, vineCurve.getPoint(0.9).add(V(0, -0.05, 0)));
+
+  // Side gable vines: the same vine runs along each gable's mid rail, with
+  // clusters drooping over the glass — the structure reads as well-tended
+  for (const gx of [-hw, hw]) {
+    const sideCurve = new THREE.CatmullRomCurve3(
+      [
+        V(gx + (gx < 0 ? 0.05 : -0.05), 1.02, -hd + 0.1),
+        V(gx + (gx < 0 ? 0.06 : -0.06), 1.2, -hd / 2),
+        V(gx + (gx < 0 ? 0.05 : -0.05), 1.05, 0),
+        V(gx + (gx < 0 ? 0.06 : -0.06), 1.24, hd / 2),
+        V(gx + (gx < 0 ? 0.05 : -0.05), 1.04, hd - 0.1),
+      ],
+      false,
+      "catmullrom",
+      0.35
+    );
+    const sv = new THREE.Mesh(new THREE.TubeGeometry(sideCurve, 32, 0.024, 6), vineMat);
+    sv.castShadow = true;
+    scene.add(sv);
+    for (let i = 0; i < 7; i++) {
+      const t = (i + 0.5) / 7;
+      const p = sideCurve.getPoint(t);
+      const leaf = new THREE.Mesh(leafGeo, i % 2 ? leafMatA : leafMatB);
+      leaf.position.copy(p).add(V(0, 0.08, (i % 2 ? 0.05 : -0.05)));
+      leaf.rotation.set(0.4, t * 7, 0.25);
+      leaf.scale.setScalar(0.5 + (i % 3) * 0.09);
+      leaf.castShadow = true;
+      scene.add(leaf);
+      sway(leaf, "z", 0.11, 1.5, i + gx);
+    }
+    grapeCluster(scene, sideCurve.getPoint(0.28).add(V(0, -0.05, 0)));
+    grapeCluster(scene, sideCurve.getPoint(0.7).add(V(0, -0.05, 0)));
+  }
 
   /* ------------------------------------------------------------------ */
   /* Solarpunk dressing: wooden hanging sign over the door               */
