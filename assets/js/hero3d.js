@@ -403,6 +403,41 @@ export function init() {
     greenhouse.add(elbow);
   }
 
+  // Gable glass: the triangular field above each eave is paneled too, so the
+  // end walls read as built structure instead of an open steel frame. A bar
+  // halfway up splits the field and a center vertical runs to the ridge —
+  // each gable is three panes (two quadrilaterals + the top triangle).
+  function gableGlass(xSide, pts) {
+    // pts: (z, y) pairs of one closed polygon in the plane x = xSide
+    const pos = [];
+    for (let i = 1; i < pts.length - 1; i++) {
+      pos.push(
+        0, pts[0][1], pts[0][0],
+        0, pts[i][1], pts[i][0],
+        0, pts[i + 1][1], pts[i + 1][0]
+      );
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, glassMat);
+    m.position.x = xSide;
+    greenhouse.add(m);
+  }
+  {
+    const yb = EAVE;
+    const yh = EAVE + (RIDGE - EAVE) * 0.5; // halfway-up glazing bar
+    for (const xSide of [-hw, hw]) {
+      gableGlass(xSide, [[-hd, yb], [0, yb], [0, yh], [-1, yh]]);
+      gableGlass(xSide, [[0, yb], [hd, yb], [1, yh], [0, yh]]);
+      gableGlass(xSide, [[-1, yh], [1, yh], [0, RIDGE]]);
+      // Muntins: center vertical up to the ridge + two half-bars at yh
+      beam(V(xSide, yb, 0), V(xSide, RIDGE - 0.012, 0), frameMat, 0.018);
+      beam(V(xSide, yh, -1), V(xSide, yh, 0), frameMat, 0.018);
+      beam(V(xSide, yh, 0), V(xSide, yh, 1), frameMat, 0.018);
+    }
+  }
+
   scene.add(greenhouse);
 
   /* ------------------------------------------------------------------ */
@@ -882,6 +917,7 @@ export function init() {
   tomatoPlant(0.6, -1.2, 1.0);
   tomatoPlant(2.25, -1.15, 0.85);
   tomatoPlant(2.0, 0.85, 0.9);
+  tomatoPlant(0.6, 0.85, 0.9);
 
   /* ------------------------------------------------------------------ */
   /* "Just been working here": wheelbarrow, carrot bed, watering can     */
@@ -1352,20 +1388,72 @@ export function init() {
     });
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Zoom UI: + / − / reset, overlaid on the canvas                       */
+  /* ------------------------------------------------------------------ */
+
+  // Only hero3d.js + greenhouse.html are in scope, so the button styles
+  // travel here in a <style> tag (nothing global leaks out — #hero3dZoom).
+  document.head.appendChild(
+    (() => {
+      const s = document.createElement("style");
+      s.textContent =
+        "#hero3dZoom{position:absolute;right:1rem;bottom:1rem;display:flex;flex-direction:row;gap:.5rem;z-index:5;}" +
+        "#hero3dZoom button{width:2.4rem;height:2.4rem;border-radius:50%;border:1px solid rgba(255,255,255,.7);" +
+        "background:rgba(255,255,255,.82);color:#20361f;font-size:1.25rem;line-height:1;cursor:pointer;padding:0;" +
+        "display:flex;align-items:center;justify-content:center;" +
+        "box-shadow:0 2px 8px rgba(20,40,25,.25);backdrop-filter:blur(4px);}" +
+        "#hero3dZoom button:hover{background:#fff;}" +
+        "#hero3dZoom button:focus-visible{outline:2px solid #2fae5f;outline-offset:2px;}" +
+        "#hero3dZoom button.hero-zoom-reset{font-size:.95rem;}";
+      return s;
+    })()
+  );
+  const zoomBox = document.createElement("div");
+  zoomBox.id = "hero3dZoom";
+  zoomBox.setAttribute("role", "group");
+  zoomBox.setAttribute("aria-label", "Vergroting");
+  const zoomState = { target: 1, cur: 1 };
+  const setZoom = (v) => {
+    zoomState.target = THREE.MathUtils.clamp(v, 0.62, 2.4);
+    if (reducedMotion) {
+      // No animate loop: snap and render one frame so clicks work at all
+      zoomState.cur = zoomState.target;
+      camera.position.set(0.5, 1.7, baseDistance * zoomState.cur);
+      camera.lookAt(lookTarget);
+      renderer.render(scene, camera);
+    }
+  };
+  const zoomBtn = (glyph, label, fn, extraCls) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = glyph;
+    b.setAttribute("aria-label", label);
+    if (extraCls) b.className = extraCls;
+    b.addEventListener("click", fn);
+    zoomBox.appendChild(b);
+  };
+  zoomBtn("+", "Inzoomen", () => setZoom(zoomState.target * 0.82));
+  zoomBtn("−", "Uitzoomen", () => setZoom(zoomState.target * 1.22));
+  zoomBtn("⌂", "Standafstand herstellen", () => setZoom(1), "hero-zoom-reset");
+  container.appendChild(zoomBox);
+
   let lastTime = 0;
   function animate(time) {
     const t = time * 0.001;
     const dt = Math.min(lastTime ? (time - lastTime) * 0.001 : 0.016, 0.05);
     lastTime = time;
 
-    // Camera: slow drift + smoothed mouse parallax
+    // Camera: slow drift + smoothed mouse parallax + eased zoom
     mouseSmooth.x += (mouse.x - mouseSmooth.x) * 0.04;
     mouseSmooth.y += (mouse.y - mouseSmooth.y) * 0.04;
+    zoomState.cur += (zoomState.target - zoomState.cur) * 0.09;
+    const dist = baseDistance * zoomState.cur;
     const angle = t * 0.06;
     camera.position.set(
       Math.sin(angle) * 1.6 + mouseSmooth.x * 0.45,
       1.7 + Math.cos(angle * 0.7) * 0.2 - mouseSmooth.y * 0.3,
-      baseDistance
+      dist
     );
     camera.lookAt(lookTarget);
 
