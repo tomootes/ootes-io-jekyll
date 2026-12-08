@@ -407,6 +407,10 @@ export function init() {
   // end walls read as built structure instead of an open steel frame. A bar
   // halfway up splits the field and a center vertical runs to the ridge —
   // each gable is three panes (two quadrilaterals + the top triangle).
+  // The gable triangles read best with a slightly stronger tint than the
+  // side panes — same glass, just a touch denser so the ends look closed.
+  const gableGlassMat = glassMat.clone();
+  gableGlassMat.opacity = 0.28;
   function gableGlass(xSide, pts) {
     // pts: (z, y) pairs of one closed polygon in the plane x = xSide
     const pos = [];
@@ -420,7 +424,7 @@ export function init() {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, glassMat);
+    const m = new THREE.Mesh(g, gableGlassMat);
     m.position.x = xSide;
     greenhouse.add(m);
   }
@@ -452,7 +456,7 @@ export function init() {
   const toteMat = new THREE.MeshPhysicalMaterial({
     color: 0x2e6db4,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.78,
     roughness: 0.35,
   });
   const gridMat = new THREE.MeshStandardMaterial({
@@ -484,16 +488,16 @@ export function init() {
     }
   }
 
-  // Water inside (full tank)
+  // Water inside (a full tank — the bright column reads through the tote)
   const waterMat = new THREE.MeshStandardMaterial({
     color: 0x2f9ce8,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.9,
     emissive: 0x14548f,
     emissiveIntensity: 0.18,
     roughness: 0.25,
   });
-  const water = new THREE.Mesh(new THREE.BoxGeometry(S * 0.88, S * 0.9, S * 0.88), waterMat);
+  const water = new THREE.Mesh(new THREE.BoxGeometry(S * 0.88, S * 0.95, S * 0.88), waterMat);
   water.position.copy(center);
   ibc.add(water);
 
@@ -556,7 +560,7 @@ export function init() {
     new THREE.MeshBasicMaterial({ color: 0x9fd9ff, transparent: true, opacity: 0.5 })
   );
   waterTop.rotation.x = -Math.PI / 2;
-  waterTop.position.set(0, baseY + S * 0.92, 0);
+  waterTop.position.set(0, baseY + S * 0.955, 0);
   ibc.add(waterTop);
 
   // Drops falling from the spigot
@@ -577,7 +581,7 @@ export function init() {
   /* ------------------------------------------------------------------ */
   /* Solar: roof panels → charge controller → automatic pump on the IBC   */
   /*                                                                      */
-  /* Everything here runs on the sun. Four framed panels on the roof feed  */
+  /* Everything here runs on the sun. Five framed panels on the roof feed  */
   /* a small charge-controller post at the back-left, which drives the     */
   /* auto pump bolted to the front of the IBC tote. A single conduit runs  */
   /* panel → controller → ground → pump.                                  */
@@ -645,9 +649,11 @@ export function init() {
     scene.add(g);
     return g;
   }
-  // Two panels on each slope, staggered around the ridge
+  // Two panels on each slope, staggered around the ridge — plus one on the
+  // back slope where nothing else blocks it, so the array is complete
   roofPanel(-2.2, -0.6, true);
   roofPanel(-0.9, -0.6, true);
+  roofPanel(0.9, -0.6, true);
   roofPanel(0.9, 0.6, false);
   roofPanel(2.2, 0.6, false);
 
@@ -734,10 +740,10 @@ export function init() {
   const pumpOutlet = pump.position.clone().add(V(0, 0.16, 0));
   const hoseCurve = new THREE.CatmullRomCurve3([
     pumpOutlet,
-    V(-1.35, 0.3, 1.35),
-    V(-1.0, 0.06, 1.7),
-    V(0.15, 0.05, 1.75),
-    V(1.05, 0.05, 1.45),
+    V(-1.35, 0.3, 1.55),
+    V(-0.6, 0.06, 1.85),
+    V(0.5, 0.05, 1.88),
+    V(1.2, 0.05, 1.7),
     V(1.45, 0.06, 1.1), // end at the corner of the front-right tomato bed
   ]);
   const hose = new THREE.Mesh(
@@ -919,6 +925,28 @@ export function init() {
   tomatoPlant(2.0, 0.85, 0.9);
   tomatoPlant(0.6, 0.85, 0.9);
 
+  /* Drip irrigation: a thin black line runs through each bed along the
+     soil line, so the pump → hose → beds story is complete — every plant
+     gets fed, the way a setup like this is actually wired. */
+  const dripMat = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.7 });
+  for (const [bx, bz] of [[0.6, -1.2], [2.25, -1.15], [2.0, 0.85], [0.6, 0.85]]) {
+    const drip = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          V(bx - 0.4, 0.175, bz + 0.18),
+          V(bx, 0.175, bz + 0.32),
+          V(bx + 0.4, 0.175, bz + 0.18),
+        ]),
+        16,
+        0.008,
+        5
+      ),
+      dripMat
+    );
+    drip.castShadow = true;
+    scene.add(drip);
+  }
+
   /* ------------------------------------------------------------------ */
   /* "Just been working here": wheelbarrow, carrot bed, watering can     */
   /* ------------------------------------------------------------------ */
@@ -1060,7 +1088,7 @@ export function init() {
     }
   }
   barrow.position.set(1.6, 0, 2.75);
-  barrow.rotation.y = -2.68; // wheel side toward the door, handles out onto the lawn
+  barrow.rotation.y = -2.68; // wheel nose toward the door: parked after the last run in
   barrow.scale.setScalar(0.8); // hand-cart sized; keeps the long handles in frame
   scene.add(barrow);
 
@@ -1189,18 +1217,26 @@ export function init() {
   scene.add(wateringCan);
 
   /* Interior stepping-stone path, laid on the packed-earth floor: door
-     step, past the IBC, along the central aisle to the tomato beds — a
-     dry, sensible route through the work area (visible through the glass) */
+     step → down the left aisle, between the IBC tank and the front-left
+     tomato bed → on to the back row. The route hugs the tank side so no
+     stone ends up under a bed (the old straight line ran through the
+     front-left bed's corner). The water hose lies just in front, along
+     the glass — a sensible, recently-used route. */
   const stoneGeo = new THREE.CylinderGeometry(0.2, 0.21, 0.04, 9);
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d8a80, roughness: 0.9 });
-  for (let i = 0; i < 7; i++) {
-    const u = (i + 0.5) / 7;
+  const pathPts = [
+    [1.05, 1.85],
+    [0.55, 1.6],
+    [-0.05, 1.4],
+    [-0.4, 1.05],
+    [-0.52, 0.72],
+    [-0.55, 0.42],
+    [-0.45, 0.08],
+    [-0.3, -0.32],
+  ];
+  for (const [px, pz] of pathPts) {
     const st = new THREE.Mesh(stoneGeo, stoneMat);
-    st.position.set(
-      1.1 + (-0.7 - 1.1) * u + (Math.random() - 0.5) * 0.1,
-      0.02, // flat on the packed-earth floor
-      1.75 + (0.35 - 1.75) * u + (Math.random() - 0.5) * 0.12
-    );
+    st.position.set(px, 0.02, pz); // flat on the packed-earth floor
     st.rotation.y = Math.random() * Math.PI;
     st.scale.set(0.85 + Math.random() * 0.3, 1, 0.7 + Math.random() * 0.3);
     st.castShadow = true;
@@ -1341,11 +1377,25 @@ export function init() {
   }
   const pGeo = new THREE.BufferGeometry();
   pGeo.setAttribute("position", new THREE.BufferAttribute(pPositions, 3));
+  // Soft round sprite, so the motes read as drifting pollen — not square dots
+  const pSprite = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 32;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, "rgba(255,242,201,1)");
+    g.addColorStop(0.4, "rgba(255,242,201,0.55)");
+    g.addColorStop(1, "rgba(255,242,201,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(c);
+  })();
   const pMat = new THREE.PointsMaterial({
+    map: pSprite,
     color: 0xfff2c9,
-    size: 0.045,
+    size: 0.06,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.55,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
