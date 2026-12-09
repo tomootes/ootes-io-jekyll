@@ -245,10 +245,13 @@ export function init() {
   const slopeLen = Math.hypot(hd, RIDGE - EAVE);
   const roofAngle = Math.atan2(RIDGE - EAVE, hd);
   const roofY = (EAVE + RIDGE) / 2;
-  const roofBack = glass(slopeLen, W, 0, roofY, -hd / 2, Math.PI / 2, roofAngle);
-  roofBack.rotation.order = "YZX";
-  const roofFront = glass(slopeLen, W, 0, roofY, hd / 2, Math.PI / 2, -roofAngle);
-  roofFront.rotation.order = "YZX";
+  // The roof panes lie ON the slopes: a plane rotated only about X (ry = 0)
+  // tilts its normal to (0, cos a, sin a) — exactly the slope normal. The
+  // old code rotated Y by 90° as well, which turned both panes into tilted
+  // walls standing through the ridge (the diagonal bands across the sky).
+  // Dimensions are swapped to match: width W along x, slopeLen along the slope.
+  const roofBack = glass(W, slopeLen, 0, roofY, -hd / 2, 0, Math.PI / 2 - roofAngle);
+  const roofFront = glass(W, slopeLen, 0, roofY, hd / 2, 0, roofAngle - Math.PI / 2);
 
   // Door: frame around the opening + glass pane swung open on its hinge
   const doorW = DOOR_X1 - DOOR_X0;
@@ -258,7 +261,8 @@ export function init() {
 
   const doorPivot = new THREE.Group();
   doorPivot.position.set(DOOR_X0, 0, hd);
-  doorPivot.rotation.y = -1.85; // swung open toward the viewer, outside
+  const DOOR_OPEN = -1.85; // swung open toward the viewer, outside
+  doorPivot.rotation.y = DOOR_OPEN;
   const doorW2 = doorW - 0.04;
   const doorH2 = DOOR_TOP - 0.04;
   // Frame members
@@ -546,12 +550,14 @@ export function init() {
   spigotHandle.position.set(0.3, baseY + 0.13, S / 2 + 0.11);
   ibc.add(spigotHandle);
 
-  // "1000 L" label on the front face
+  // "1000 L" label on the front face — lower LEFT, clear of the pump column
+  // (pump + hose drop run down the centre; the spigot sits lower right, so
+  // the front reads pump-centre / label-left / spigot-right, all separate)
   const label = new THREE.Mesh(
     new THREE.PlaneGeometry(0.52, 0.26),
     new THREE.MeshBasicMaterial({ map: makeTextLabelTexture("1000 L"), transparent: true })
   );
-  label.position.set(0, center.y - 0.3, S / 2 + 0.006);
+  label.position.set(-0.3, 0.34, S / 2 + 0.006);
   ibc.add(label);
 
   // Water surface shimmer: a thin translucent disc on top of the water
@@ -688,17 +694,22 @@ export function init() {
   controller.rotation.y = 0.35; // face the viewer
   scene.add(controller);
 
-  // Conduit: rear panel → controller → down the post → along the floor → pump
+  // Conduit: rear panel → controller → down the post → along the floor → pump.
+  // The floor run hugs the left wall (x ≈ -2.8) and turns up *behind* the
+  // tank (z ≈ -1.0) before climbing to the pump, so no conduit crosses the
+  // "1000 L" label on the tank's front face.
   const pumpPointLocal = ibc.localToWorld(V(0.0, baseY + 0.78, S / 2 + 0.02));
   const conduitCurve = new THREE.CatmullRomCurve3([
     V(-2.2, 2.9, -0.95), // rear-edge of the back-left panel
     V(-2.45, 2.3, -0.95),
     V(-2.4, 1.74, -0.9), // top of the controller post
     V(-2.4, 0.3, -0.9),
-    V(-2.8, 0.12, -0.85),
-    V(-2.82, 0.12, 1.5),
-    V(-2.0, 0.14, 1.8),
-    V(-1.62, 0.4, 1.5),
+    V(-2.8, 0.12, -0.95),
+    V(-2.82, 0.12, -0.4),
+    V(-2.6, 0.12, 0.2),
+    V(-2.25, 0.14, 0.5),
+    V(-2.05, 0.45, 0.75),
+    V(-1.85, 0.85, 0.95),
     pumpPointLocal, // up to the auto pump on the tote
   ]);
   const conduit = new THREE.Mesh(new THREE.TubeGeometry(conduitCurve, 80, 0.016, 6), conduitMat);
@@ -736,15 +747,19 @@ export function init() {
   pump.position.copy(pumpPointLocal);
   scene.add(pump);
 
-  // Hose from the pump outlet, laid along the floor to the tomato row
+  // Hose from the pump outlet, laid along the floor to the tomato beds.
+  // It leaves the pump heading right and drops clear of the tank's label
+  // column, then runs along the front glass and ends ON the front-right
+  // bed's drip line — the water visibly reaches the plants.
   const pumpOutlet = pump.position.clone().add(V(0, 0.16, 0));
   const hoseCurve = new THREE.CatmullRomCurve3([
     pumpOutlet,
-    V(-1.35, 0.3, 1.55),
-    V(-0.6, 0.06, 1.85),
+    V(-1.05, 0.65, 1.5),
+    V(-0.55, 0.1, 1.85),
     V(0.5, 0.05, 1.88),
     V(1.2, 0.05, 1.7),
-    V(1.45, 0.06, 1.1), // end at the corner of the front-right tomato bed
+    V(1.7, 0.06, 1.35),
+    V(2.0, 0.2, 1.15), // ends on the bed's drip line — supply connected
   ]);
   const hose = new THREE.Mesh(
     new THREE.TubeGeometry(hoseCurve, 40, 0.022, 6),
@@ -836,11 +851,25 @@ export function init() {
     swayers.push({ obj, axis, amp, speed, phase, base: obj.rotation[axis] });
   }
 
-  function tomatoPlant(x, z, scale = 1) {
-    const plant = new THREE.Group();
+  // Small seeded PRNG (mulberry32): every bed gets its own seed, so each
+  // plant grows a different structure instead of four clones of one pattern.
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
 
-    const bed = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.16, 0.9), soilMat);
-    bed.position.y = 0.08;
+  function tomatoPlant(x, z, scale = 1, seed = 1) {
+    const rnd = mulberry32(seed * 2654435761);
+    const plant = new THREE.Group();
+    // Beds a touch deeper than before (0.16 → 0.2): the tomatoes no longer
+    // read as "thin" from camera height (last night's note 4)
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.2, 0.9), soilMat);
+    bed.position.y = 0.1;
     bed.castShadow = true;
     bed.receiveShadow = true;
     plant.add(bed);
@@ -849,53 +878,57 @@ export function init() {
     stake.position.set(0.18, 0.78, -0.1);
     plant.add(stake);
 
-    // Curved stem leaning onto the stake
+    // Curved stem leaning onto the stake — lean and tip vary per plant
+    const leanX = 0.12 + rnd() * 0.08;
     const stemCurve = new THREE.CatmullRomCurve3([
       V(0, 0.12, 0),
-      V(0.02, 0.4, 0.03),
-      V(-0.03, 0.7, -0.02),
-      V(0.08, 1.0, -0.04),
-      V(0.16, 1.22, -0.08),
+      V(0.02 + (rnd() - 0.5) * 0.04, 0.4, 0.03 + (rnd() - 0.5) * 0.04),
+      V(-0.03 + (rnd() - 0.5) * 0.05, 0.7, -0.02 + (rnd() - 0.5) * 0.05),
+      V(leanX * 0.6, 1.0, -0.04),
+      V(leanX + 0.04, 1.22, -0.08),
     ]);
     const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 12, 0.02, 5), stemMat);
     stem.castShadow = true;
     plant.add(stem);
 
-    // Leaf tufts and fruit trusses along the stem
+    // Leaf tufts and fruit trusses along the stem. Truss counts and node
+    // spacing vary per plant via the seed, so no two beds share a silhouette.
+    const nodeGap = 0.15 + rnd() * 0.025;
+    const trussFactor = 0.7 + rnd() * 0.6;
     for (let i = 1; i <= 6; i++) {
-      const y = 0.25 + i * 0.16;
-      const cx = Math.sin(i * 1.7) * 0.05;
-      const cz = Math.cos(i * 2.3) * 0.05;
+      const y = 0.22 + i * nodeGap;
+      const cx = Math.sin(i * 1.7 + seed) * 0.05;
+      const cz = Math.cos(i * 2.3 + seed) * 0.05;
       const tuft = new THREE.Group();
       for (let k = 0; k < 5; k++) {
         const leaf = new THREE.Mesh(leafGeo, k % 2 ? leafMatA : leafMatB);
         const a = (k / 5) * Math.PI * 2 + i * 0.9;
         leaf.position.set(Math.cos(a) * 0.13, 0, Math.sin(a) * 0.13);
-        leaf.rotation.set(Math.random() * 0.5 - 0.25, a, 0);
-        leaf.scale.setScalar(0.8 + Math.random() * 0.5);
+        leaf.rotation.set(rnd() * 0.5 - 0.25, a, 0);
+        leaf.scale.setScalar(0.8 + rnd() * 0.5);
         leaf.castShadow = true;
         tuft.add(leaf);
       }
       tuft.position.set(cx, y, cz);
       plant.add(tuft);
-      sway(tuft, "z", 0.08, 1.1 + Math.random() * 0.4, i);
+      sway(tuft, "z", 0.08, 1.1 + rnd() * 0.4, i);
 
       // A truss of fruit hangs under the leaf node; lower trusses carry most
-      const nTruss = [4, 4, 3, 2, 2, 1][i - 1];
+      const nTruss = Math.max(1, Math.round([4, 4, 3, 2, 2, 1][i - 1] * trussFactor));
       for (let t = 0; t < nTruss; t++) {
-        if (Math.random() < 0.85) {
-          const a = t * 2.4 + i * 1.3;
-          const rad = 0.08 + Math.random() * 0.05;
+        if (rnd() < 0.85) {
+          const a = t * 2.4 + i * 1.3 + seed;
+          const rad = 0.08 + rnd() * 0.05;
           const fruit = makeFruit(y);
           fruit.position.set(
             cx + Math.cos(a) * rad,
-            y - 0.11 - Math.random() * 0.04,
+            y - 0.11 - rnd() * 0.04,
             cz + Math.sin(a) * rad
           );
           fruit.rotation.set(
-            0.12 + Math.random() * 0.1,
-            Math.random() * Math.PI * 2,
-            0.12 + Math.random() * 0.1
+            0.12 + rnd() * 0.1,
+            rnd() * Math.PI * 2,
+            0.12 + rnd() * 0.1
           );
           plant.add(fruit);
         }
@@ -920,22 +953,23 @@ export function init() {
     return plant;
   }
 
-  tomatoPlant(0.6, -1.2, 1.0);
-  tomatoPlant(2.25, -1.15, 0.85);
-  tomatoPlant(2.0, 0.85, 0.9);
-  tomatoPlant(0.6, 0.85, 0.9);
+  tomatoPlant(0.6, -1.2, 1.0, 11);
+  tomatoPlant(2.25, -1.15, 0.85, 23);
+  tomatoPlant(2.0, 0.85, 0.9, 37);
+  tomatoPlant(0.6, 0.85, 0.9, 53);
 
   /* Drip irrigation: a thin black line runs through each bed along the
      soil line, so the pump → hose → beds story is complete — every plant
      gets fed, the way a setup like this is actually wired. */
   const dripMat = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.7 });
+  const BED_SOIL_TOP = 0.2; // bed height — drip lines lie on the soil surface
   for (const [bx, bz] of [[0.6, -1.2], [2.25, -1.15], [2.0, 0.85], [0.6, 0.85]]) {
     const drip = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          V(bx - 0.4, 0.175, bz + 0.18),
-          V(bx, 0.175, bz + 0.32),
-          V(bx + 0.4, 0.175, bz + 0.18),
+          V(bx - 0.4, BED_SOIL_TOP, bz + 0.18),
+          V(bx, BED_SOIL_TOP, bz + 0.32),
+          V(bx + 0.4, BED_SOIL_TOP, bz + 0.18),
         ]),
         16,
         0.008,
@@ -1488,6 +1522,136 @@ export function init() {
   zoomBtn("⌂", "Standafstand herstellen", () => setZoom(1), "hero-zoom-reset");
   container.appendChild(zoomBox);
 
+  /* ------------------------------------------------------------------ */
+  /* Night log: calendar of run-nights + per-day tabs                      */
+  /*                                                                      */
+  /* The task asks for a calendar with the days the job has been running,  */
+  /* clickable days showing the summary, and tabs per day. Only this file   */
+  /* and greenhouse.html are in scope, so the whole widget (styles, data,   */
+  /* behaviour) lives here and is injected under the hero figure. The       */
+  /* NIGHT_LOG data is refreshed each night by the gardener — same habit    */
+  /* as the prompt blockquote in greenhouse.html.                           */
+  /* ------------------------------------------------------------------ */
+
+  const NIGHT_LOG = [
+    { date: "2026-12-01", headline: "Gras rond de kas", items: ["620 geïnstanciate grassprietjes in een ring om de kas (1 draw call, schaduwen aan/uit)", "Gras alleen buiten het glas: binnen blijft het Kasvoetspoor vrij"] },
+    { date: "2026-12-02", headline: "De kas deurt", items: ["Glazen deur in de lange voorkant, op een scharnier naar buiten zwenkend (-1.85 rad)", "Voorkant-glasing in 3 delen gesplitst rond de deuropening + transom erboven", "Instaptreedje voor de deur"] },
+    { date: "2026-12-03", headline: "Iemand was net hier", items: ["Emmerkar met geoogste wortels op het gras, wiel naar de deur", "Wortelbak met 2 rijen plantjes + een handharkje op de aarde", "Gietkan met rose precies op de spout-tip"] },
+    { date: "2026-12-04", headline: "Solarpunk-themaswitch", items: ["Neon vervangen door warm daglicht; aarde-grondtextuur i.p.v. cyber-grid", "Houten bord 'De Groene Kas' aan de spruitbalk", "Compleet zonne-energiecircuit: 4 PV-panelen → laadregelaar → automatische pomp op de IBC", "Waternet herbedraad: pomp → slang → tomatenrij"] },
+    { date: "2026-12-05", headline: "Frame verfijnd + levendige tomaten", items: ["Betonnen sokkel, houten glasdrempels, diagonaal steunijzer op de gables", "Dakgoten + afvoerbuis; munties overal", "Tomaten als echte 3D-ballonnen met 5-lob kalux, rijping per hoogte (rood→oranje→groen)", "Wandeltest: bakken naar regelmatige rijen, centrale gang vrij, stenen pad deur→banken"] },
+    { date: "2026-12-07", headline: "Gable-glazering + 4e bak", items: ["Kruingeven geoglazen (3 panelen per gable + munties) — geen open staalframe meer", "4e tomatenbak voorrij links voor rij-symmetrie", "Zoom-UI (+ / − / ⌂) met easing en reduced-motion snap", "Prompt op de pagina vervangen door de volledige opdracht"] },
+    { date: "2026-12-08", headline: "Logica opgeschoond", items: ["Stenen pad herlegd in een boog: geen steen meer onder een bak", "IBC tank duidelijk VOL (lichter plastic, waterkolom tot boven)", "5e PV-paneel op de achterhelling — compleet array", "Drip-irrigatie per bak + zachte pollen-deeltjes"] },
+    { date: "2026-12-09", headline: "Dakglas-reparatie + kalender", items: ["Dakglas reparatie: de beide dakvlak-panen stonden als schuine muren door de spruit (Euler-order bug) — nu liggen ze op de helling", "'1000 L'-label verplaatst naar links-onder: pomp en slang kruisten de tekst", "Slang eindigt op de drip-lijn van de voorste bak; kabelbuis langs de linkerwand i.p.v. door het label", "Deur waait zachtjes in de bries; tomaten per bak een eigen seed (geen klonen meer); bakken dieper (0.16→0.2)", "Zoom-UI live getest (+ / − / ⌂, ook reduced-motion); deze kalender + tabs toegevoegd"] },
+  ];
+
+  {
+    const style = document.createElement("style");
+    style.textContent = `
+      .hero-nightlog { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; font-family: "JetBrains Mono", monospace; }
+      .hero-nightlog h2 { font-size: 1.4rem; margin: 0 0 1rem; }
+      .hero-nightlog .nl-cal { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.25rem; }
+      .hero-nightlog .nl-day { border: 1px solid currentColor; background: transparent; color: inherit;
+        font: inherit; font-size: .8rem; padding: .35rem .6rem; cursor: pointer; border-radius: .3rem; }
+      .hero-nightlog .nl-day[aria-pressed="true"] { background: var(--brand-primary, #0de5a8); color: #10241c; border-color: transparent; }
+      .hero-nightlog .nl-day:hover { outline: 2px solid var(--brand-primary, #0de5a8); outline-offset: 1px; }
+      .hero-nightlog .nl-tabs { display: flex; flex-wrap: wrap; gap: .3rem; border-bottom: 1px solid currentColor; padding-bottom: .4rem; margin-bottom: 1rem; }
+      .hero-nightlog .nl-tab { border: none; background: transparent; color: inherit; font: inherit; font-size: .85rem;
+        padding: .3rem .7rem; cursor: pointer; border-bottom: 2px solid transparent; opacity: .65; }
+      .hero-nightlog .nl-tab[aria-selected="true"] { opacity: 1; border-bottom-color: var(--brand-primary, #0de5a8); font-weight: 700; }
+      .hero-nightlog .nl-panel h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
+      .hero-nightlog .nl-panel ul { margin: 0; padding-left: 1.2rem; }
+      .hero-nightlog .nl-panel li { margin: .25rem 0; font-size: .9rem; }
+      .hero-nightlog .nl-empty { opacity: .6; font-size: .9rem; }
+    `;
+    document.head.appendChild(style);
+
+    const fig = document.querySelector(".hero-3d-figure");
+    if (fig) {
+      const wrap = document.createElement("section");
+      wrap.className = "hero-nightlog";
+      wrap.setAttribute("aria-label", "Nachten van de nachtelijke tuinman");
+
+      const h2 = document.createElement("h2");
+      h2.textContent = "Nachten van de tuinman";
+      wrap.appendChild(h2);
+
+      // Calendar row: one button per run-night
+      const cal = document.createElement("div");
+      cal.className = "nl-cal";
+      cal.setAttribute("role", "group");
+      cal.setAttribute("aria-label", "Kalender van nachten");
+      wrap.appendChild(cal);
+
+      // Tab row: same days, as tabs over the detail panel
+      const tabs = document.createElement("div");
+      tabs.className = "nl-tabs";
+      tabs.setAttribute("role", "tablist");
+      tabs.setAttribute("aria-label", "Nachten");
+      wrap.appendChild(tabs);
+
+      const panel = document.createElement("div");
+      panel.className = "nl-panel";
+      panel.setAttribute("role", "tabpanel");
+      wrap.appendChild(panel);
+
+      const fmt = (iso) => {
+        const [, m, d] = iso.split("-");
+        return `${d}-${m}`; // compact day-month label
+      };
+      const fmtFull = (iso) => {
+        const dt = new Date(iso + "T12:00:00");
+        return dt.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
+      };
+
+      let current = NIGHT_LOG.length - 1; // open the newest night by default
+      const dayBtns = [];
+      const tabBtns = [];
+
+      const select = (i) => {
+        current = i;
+        dayBtns.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
+        tabBtns.forEach((b, j) => b.setAttribute("aria-selected", String(j === i)));
+        panel.textContent = "";
+        const night = NIGHT_LOG[i];
+        const h3 = document.createElement("h3");
+        h3.textContent = `${fmtFull(night.date)} — ${night.headline}`;
+        panel.appendChild(h3);
+        const ul = document.createElement("ul");
+        for (const item of night.items) {
+          const li = document.createElement("li");
+          li.textContent = item;
+          ul.appendChild(li);
+        }
+        panel.appendChild(ul);
+      };
+
+      NIGHT_LOG.forEach((night, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "nl-day";
+        b.textContent = fmt(night.date);
+        b.setAttribute("aria-pressed", "false");
+        b.setAttribute("aria-label", fmtFull(night.date));
+        b.addEventListener("click", () => select(i));
+        cal.appendChild(b);
+        dayBtns.push(b);
+
+        const t = document.createElement("button");
+        t.type = "button";
+        t.className = "nl-tab";
+        t.textContent = fmt(night.date);
+        t.setAttribute("role", "tab");
+        t.setAttribute("aria-selected", "false");
+        t.addEventListener("click", () => select(i));
+        tabs.appendChild(t);
+        tabBtns.push(t);
+      });
+
+      select(current);
+      fig.after(wrap);
+    }
+  }
+
   let lastTime = 0;
   function animate(time) {
     const t = time * 0.001;
@@ -1517,6 +1681,9 @@ export function init() {
     earthFill.intensity = 6 + Math.sin(t * 0.5 + 1.2) * 0.5;
     // The charge controller's "sun is in" LED breathes
     ledGlow.emissiveIntensity = 0.55 + Math.sin(t * 2.2) * 0.3;
+    // The open door drifts a few degrees with the breeze — the house feels
+    // inhabited, like someone keeps slipping in and out (last night's note 3)
+    doorPivot.rotation.y = DOOR_OPEN + Math.sin(t * 0.35) * 0.05 + Math.sin(t * 0.9 + 1.7) * 0.02;
 
     // Water shimmer + drip
     waterMat.emissiveIntensity = 0.15 + Math.sin(t * 1.3) * 0.07;
