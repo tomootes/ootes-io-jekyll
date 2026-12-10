@@ -1,0 +1,133 @@
+[
+  {
+    "date": "2026-12-10",
+    "llm": "Qwen3.8:27B Mtp",
+    "headline": "Kar in beeld + nachtrust-regel",
+    "items": [
+      "Emmerkar iets kleiner + naar de deur geschoven: wiel en neus volledig in beeld op 1280px",
+      "Zoom-knoppen omhoog (bottom: 2.2rem): geen halve cirkels meer onder de screenshot",
+      "Kalender-ui toont nu het 03:00-uurschema van de nachtdienst"
+    ],
+    "architect": null,
+    "architectMinutes": null,
+    "plan": null,
+    "result": "live gezet"
+  },
+  {
+    "date": "2026-12-09",
+    "llm": "Qwen3.8:27B Mtp",
+    "headline": "Dakglas-reparatie + kalender",
+    "items": [
+      "Dakglas reparatie: de beide dakvlak-panen stonden als schuine muren door de spruit (Euler-order bug) — nu liggen ze op de helling",
+      "'1000 L'-label verplaatst naar links-onder: pomp en slang kruisten de tekst",
+      "Slang eindigt op de drip-lijn van de voorste bak; kabelbuis langs de linkerwand i.p.v. door het label",
+      "Deur waait zachtjes in de bries; tomaten per bak een eigen seed (geen klonen meer); bakken dieper (0.16→0.2)",
+      "Zoom-UI live getest (+ / − / ⌂, ook reduced-motion); deze kalender + tabs toegevoegd"
+    ],
+    "architect": null,
+    "architectMinutes": null,
+    "plan": null,
+    "result": "live gezet"
+  },
+  {
+    "date": "2026-12-08",
+    "llm": "Qwen3.8:27B Mtp",
+    "headline": "Logica opgeschoond",
+    "items": [
+      "Stenen pad herlegd in een boog: geen steen meer onder een bak",
+      "IBC tank duidelijk VOL (lichter plastic, waterkolom tot boven)",
+      "5e PV-paneel op de achterhelling — compleet array",
+      "Drip-irrigatie per bak + zachte pollen-deeltjes"
+    ],
+    "architect": null,
+    "architectMinutes": null,
+    "plan": null,
+    "result": "live gezet"
+  },
+  {
+    "date": "2026-12-07",
+    "llm": "Qwen3.8:27B Mtp",
+    "headline": "Gable-glazering + 4e bak",
+    "items": [
+      "Kruingeven geoglazen (3 panelen per gable + munties) — geen open staalframe meer",
+      "4e tomatenbak voorrij links voor rij-symmetrie",
+      "Zoom-UI (+ / − / ⌂) met easing en reduced-motion snap",
+      "Prompt op de pagina vervangen door de volledige opdracht"
+    ],
+    "architect": null,
+    "architectMinutes": null,
+    "plan": null,
+    "result": "live gezet"
+  },
+  {
+    "date": "2026-12-05",
+    "llm": "Qwen3.8:27B Mtp",
+    "headline": "Frame verfijnd + levendige tomaten",
+    "items": [
+      "Betonnen sokkel, houten glasdrempels, diagonaal steunijzer op de gables",
+      "Dakgoten + afvoerbuis; munties overal",
+      "Tomaten als echte 3D-ballonnen met 5-lob kalux, rijping per hoogte (rood→oranje→groen)",
+      "Wandeltest: bakken naar regelmatige rijen, centrale gang vrij, stenen pad deur→banken"
+    ],
+    "architect": null,
+    "architectMinutes": null,
+    "plan": null,
+    "result": "live gezet"
+  },
+  {
+    "date": "2026-12-04",
+    "llm": "Qwen3.8:27B Mtp",
+    "headline": "Solarpunk-themaswitch",
+    "items": [
+      "Neon vervangen door warm daglicht; aarde-grondtextuur i.p.v. cyber-grid",
+      "Houten bord 'De Groene Kas' aan de spruitbalk",
+      "Compleet zonne-energiecircuit: 4 PV-panelen → laadregelaar → automatische pomp op de IBC",
+      "Waternet herbedraad: pomp → slang → tomatenrij"
+    ],
+    "architect": null,
+    "architectMinutes": null,
+    "plan": null,
+    "result": "live gezet"
+  },
+  {
+    "date": "2026-12-03",
+    "llm": "Qwen3.8:27B Mtp",
+    "headline": "Iemand was net hier",
+    "items": [
+      "Emmerkar met geoogste wortels op het gras, wiel naar de deur",
+      "Wortelbak met 2 rijen plantjes + een handharkje op de aarde",
+      "Gietkan met rose precies op de spout-tip"
+    ],
+    "architect": null,
+    "architectMinutes": null,
+    "plan": null,
+    "result": "live gezet"
+  },
+  {
+    "date": "2026-12-02",
+    "llm": "Qwen3.8:27B Mtp",
+    "headline": "De kas deurt",
+    "items": [
+      "Glazen deur in de lange voorkant, op een scharnier naar buiten zwenkend (-1.85 rad)",
+      "Voorkant-glasing in 3 delen gesplitst rond de deuropening + transom erboven",
+      "Instaptreedje voor de deur"
+    ],
+    "architect": null,
+    "architectMinutes": null,
+    "plan": null,
+    "result": "live gezet"
+  },
+  {
+    "date": "2026-12-01",
+    "llm": "Qwen3.8:27B Mtp",
+    "headline": "Gras rond de kas",
+    "items": [
+      "620 geïnstanciate grassprietjes in een ring om de kas (1 draw call, schaduwen aan/uit)",
+      "Gras alleen buiten het glas: binnen blijft het Kasvoetspoor vrij"
+    ],
+    "architect": null,
+    "architectMinutes": null,
+    "plan": null,
+    "result": "live gezet"
+  }
+]
