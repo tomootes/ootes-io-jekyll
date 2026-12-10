@@ -8,11 +8,19 @@ slagen.
 ## Hoe het werkt
 
 ```
-23:00  Hermes cron "greenhouse" (agent, qwen4:35b-a3b-q4_K_M)
-         ← context.sh: repo schoon op origin/main, screenshot van de huidige scène,
-           opdracht uit greenhouse.md, notities + gate-resultaat van vorige nacht
+23:00  Hermes cron "greenhouse-architect" (agent, q35:latest — Qwen3.5 125B, vision)
+         ← context-plan.sh: repo schoon op origin/main, before.png van de avondstand,
+           opdracht, notities en gate-resultaat van de vorige nacht
+         → schrijft .greenhouse/PLAN.md (max 5 items, elk 1-2 rondes werk voor
+           de uitvoerder, concreet en verifieerbaar)
+         → als allerlaatste .greenhouse/PLAN.DONE — het stokje
+       Hermes cron "greenhouse" (agent, qwen4:35b-a3b-q4_K_M) start op hetzelfde moment:
+         ← context.sh wacht op het stokje: NIGHT-START (architect leeft) binnen 10 min,
+           PLAN.DONE uiterlijk 23:45 (GH_PLAN_WAIT_SEC); daarna eerst RAM vrijmaken met
+           `ollama stop q35:latest` en de plan-sectie in de context
+         → géén architect of geen plan? → oude flow, de nacht blijft productief
          → itereert in rondes tot de cutoff van 04:15: verbetering, check.sh,
-           fouten oplossen, goede stand bewaren met check.sh --save
+           screenshots bekijken, fouten oplossen, goede stand bewaren met check.sh --save
          → schrijft .greenhouse/NOTES.md en als laatste .greenhouse/DONE
 04:00  Hermes cron "greenhouse-gate" (geen LLM, alleen script)
          → wacht op DONE (uiterlijk 04:50)
@@ -75,8 +83,48 @@ Waarom zo:
   verbiedt nu om iets te installeren.
 
 `context.sh` verwijdert aan het begin van elke run `DONE`, `good/` en de `after.*`
-van de vorige nacht. `.greenhouse/` staat in `.git/info/exclude`, dus `git clean`
-ruimt die map niet op.
+van de vorige nacht (die taak ligt sinds de architect er is bij `context-plan.sh`).
+`.greenhouse/` staat in `.git/info/exclude`, dus `git clean` ruimt die map niet op.
+
+## De architect en het stokje
+
+Sinds 10 december 2026 denkt een groter model (`q35:latest`, Qwen3.5 125B MoE mét
+vision — de sterkste architect op dit systeem, zie de benchmark-tabel van NVIDIA)
+elke nacht het plan na, en bouwt de snelle uitvoerder het. Eén model bedenkt, het
+andere bouwt:
+
+1. **23:00 — architect** (`greenhouse-architect`, job-id `c39f6f722a1d`). Zijn script
+   ruimt eerst het stokje van de vorige nacht op, zet de repo schoon, maakt de
+   avond-screenshot, zet de marker `NIGHT-START` en schrijft `timing.json`
+   (architectStartedAt). De agent zelf schrijft alléén `.greenhouse/PLAN.md` en
+   als laatste `.greenhouse/PLAN.DONE`.
+2. **23:00 — uitvoerder**. `context.sh` start met een eigen tijdsmarkering en wacht:
+   - max 10 min (`GH_ARCH_WAIT_SEC`) op een **vers** `NIGHT-START` — nieuwer dan zijn
+     eigen markering, dus een stokje van gisteren kan nooit vals-positief zijn;
+   - daarna totaal max 45 min (`GH_PLAN_WAIT_SEC`, normaal tot 23:45) op `PLAN.DONE`.
+   Krijgt hij het stokje, dan volgt eerst ~20 s rust (`GH_ARCH_GRACE_SEC`, de architect
+   maakt z'n laatste tokens af), dan `ollama stop q35:latest` (RAM vrij voor de
+   uitvoerder) en wordt `handover.json` geschreven: architectReadyAt, architectMinutes,
+   handedOverAt. De timing staat daardoor in de context, het archief én de site.
+3. **Vangnetten.** Geen NIGHT-START → architect niet gestart/gcrasht vóór de marker:
+   de uitvoerder doet de volledige voorbereiding zelf zals vroeger. NIGHT-START wél maar
+   geen PLAN.DONE → architect vastgelopen: zonder plan verder, het RAM wordt evengoed
+   vrijgemaakt. In beide gevallen loopt de nacht door met de oude flow (notities + Opdracht)
+   en staat de reden in `handover.json`.
+4. **Volgorde werk.** De regels laten de uitvoerder eerst de plan-items afwerken (in
+   volgorde), daarna "Vervolg volgende nacht", daarna de Opdracht. Het plan is
+   richtinggevend: de uitvoerder controleert aannames en mag een item overslaan mits
+   dat in NOTES.md staat. Bij twijfel tussen plan en Opdracht wint de Opdracht.
+
+## De kalender op de pagina: nightlog.json
+
+De gate schrijft na een geslaagde controle één entry bovenaan `assets/js/nightlog.json`:
+date, llm (uitvoerder uit jobs.json), architect, architectMinutes, plan-items, de
+"Veranderd"-kopregel uit NOTES.md als headline, en het gate-resultaat. Nacht voor nacht
+additief — een nacht overschrijft alleen zijn eigen datum (dedupe). De agent raakt
+het bestand nooit aan (niet in GH_ALLOWED); de UI fetcht het en is daarmee van de
+handmatige NIGHT_LOG-data-refresh af (geschat opdracht voor de uitvoerder; de embedded
+data blijft als fallback voor lokaal file:// gebruik).
 
 ## Wat er is aangemaakt
 
@@ -84,10 +132,15 @@ ruimt die map niet op.
 |---|---|
 | Opdracht (prompt), bewerkbaar vanaf elk apparaat | `~/Nextcloud/LLM/greenhouse.md` |
 | Aparte clone waarin de agent werkt (jouw werkkopie blijft onaangeroerd) | `~/Projects/ootes-io-greenhouse` |
-| Gedeelde instellingen (paden, toegestane bestanden) | `~/.hermes/scripts/greenhouse/env.sh` |
-| Voorbereiding vóór de agent | `~/.hermes/scripts/greenhouse/context.sh` |
+| Gedeelde instellingen (paden, toegestane bestanden, wait-variabelen) | `~/.hermes/scripts/greenhouse/env.sh` |
+| Voorbereiding architect (vóór het model) | `~/.hermes/scripts/greenhouse/context-plan.sh` |
+| Regels architect | `~/Nextcloud`-onafhankelijk: `~/.hermes/cron/greenhouse-architect-prompt.md` |
+| Plan van vannacht (modeloutput architect) | repo-clone: `.greenhouse/PLAN.md` + `.greenhouse/PLAN.DONE` (stokje) |
+| Timing: architect-start (timing.json) en overname (handover.json) | `.greenhouse/timing.json`, `.greenhouse/handover.json` |
+| Voorbereiding uitvoerder + stokje-wachten | `~/.hermes/scripts/greenhouse/context.sh` |
 | Bouwen + render-check voor de agent, `--save` bewaart een tussenstand | `~/.hermes/scripts/greenhouse/check.sh` |
 | Laatste goede tussenstand van de agent (alleen toegestane bestanden) | `~/Projects/ootes-io-greenhouse/.greenhouse/good/` |
+| Kalender-data voor de pagina (additief per nacht, alleen de gate schrijft erin) | repo: `assets/js/nightlog.json` (generator: `~/.hermes/scripts/greenhouse/nightlog.py`) |
 | Resultaat van de vorige gate-run (context van de volgende nacht) | `~/.hermes/scripts/greenhouse/state/last-gate.txt` |
 | Back-up van gate.sh, context.sh en jobs.json van vóór de rondes | `~/.hermes/scripts/greenhouse/backup-2026-12-02/` |
 | Back-up van vóór de 10-12-wijzigingen (mobiele check, fps, gate 04:00) | `~/.hermes/scripts/greenhouse/backup-2026-12-10/` |
@@ -142,10 +195,17 @@ geen, dan volgt een reset:
   - Gate dry-run, wijziging in `hero3d.js`: goedgekeurd, mobileOk=true, fps 5.9 in after.json.
   - Gate dry-run, verboden `index.html` + goede tussenstand: terugval op tussenstand, goedgekeurd zonder `index.html`, rejected.diff bewaard.
   - `context.sh`: toont de sectie "Resultaat van de gate na de vorige nacht" (live gezet / afgekeurd + reden / ontbreekt-vastgelopen).
+- Chain-tests van de architect-rondes (10 december, met kortere wait-seconden via de omgevingsvariabelen):
+  - `context-plan.sh`: ruimt oud stokje op, zet repo schoon, maakt before.png (desktop+mobiel), NIGHT-START + timing.json, print architect-context. OK.
+  - uitvoerder zonder architect: valt na 10--(test: 3) s terug op de oude flow, reden "architect niet gestart (geen NIGHT-START)" in handover.json, eigen before.png. OK.
+  - uitvoerder met vers NIGHT-START + PLAN.DONE: stokje gedetecteerd, plan in de context, "stokje overgenomen", handover.json met architectMinutes. OK.
+  - uitvoerder met NIGHT-START maar zonder PLAN.DONE (deadline): "niet klaar binnen de deadline", zonder plan verder. OK.
+  - gate dry-run met plan + timing + handover: goedgekeurd; nightlog.json entry met architect "qwen3.5 125B (q35:latest)", architectMinutes 16, plan-items, llm "qwen4:35b-a3b-q4_K_M", headline uit de nieuwste NOTES-sectie; een entry voor een datum die al bestaat vervangt alleen diens eigen vorige entry (dedupe), de rest blijft staan. OK.
+  - gate dry-run met ongecommitte nightlog.json → "afgekeurd: niet-toegestane bestanden": bevestigt dat alleen de gate dat bestand mag schrijven zodra het tracked is.
 
 ## Nog te doen
 
-1. **NIGHT_LOG automatiseren.** De kalender-UI op de pagina haalt zijn data uit `NIGHT_LOG` in `hero3d.js`, die de agent elke nacht met de hand ververst. Een build-stapje (vite-plugin die de runs-map inleest) zou dat overbodig maken — dan hoeft de agent zich daar niet meer mee bezig te houden.
+1. **UI overzetten op nightlog.json.** Eerste agent-nachttaak (staat nu in de Opdracht bij UI Features): kalender/tabs laten fetchen uit `assets/js/nightlog.json`, plán en beide modellen per tab tonen, embedded NIGHT_LOG alleen als fallback voor lokaal gebruik laten staan. Daarna is de handmatige data-refresh definitief verleden tijd.
 
 ## Beheer
 
