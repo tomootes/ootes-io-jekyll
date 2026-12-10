@@ -8,10 +8,10 @@ slagen.
 ## Hoe het werkt
 
 ```
-03:00  Hermes cron "greenhouse" (agent, qwen3.8:27b-mtp-q8_0)
+23:00  Hermes cron "greenhouse" (agent, qwen4:35b-a3b-q4_K_M)
          ← context.sh: repo schoon op origin/main, screenshot van de huidige scène,
            opdracht uit greenhouse.md, notities + gate-resultaat van vorige nacht
-         → werkt in rondes tot 04:15: verbetering, check.sh, screenshot bekijken,
+         → itereert in rondes tot de cutoff van 04:15: verbetering, check.sh,
            fouten oplossen, goede stand bewaren met check.sh --save
          → schrijft .greenhouse/NOTES.md en als laatste .greenhouse/DONE
 04:00  Hermes cron "greenhouse-gate" (geen LLM, alleen script)
@@ -27,9 +27,12 @@ slagen.
 **De agent maakt, het script beslist.** Het model commit of pusht nooit zelf.
 
 De job heeft een eigen `reasoning_effort: xhigh`, los van de globale instelling in
-`~/.hermes/config.yaml`. Deze Qwen kent alleen de niveaus `false`, `low`, `medium`
-en `xhigh` (`ollama show qwen3.8:27b-mtp-q8_0`). Een niveau dat het model niet kent,
-zet Hermes terug naar het dichtstbijzijnde zwakkere niveau: `high` werd dus `medium`.
+`~/.hermes/config.yaml`. Het huidige model `qwen4:35b-a3b-q4_K_M` kent de niveaus
+`false`, `low`, `medium`, `high`, `xhigh` en `max` (standaard `high`; zie
+`ollama show qwen4:35b-a3b-q4_K_M`). Een niveau dat het model niet kent, zet Hermes
+terug naar het dichtstbijzijnde niveau. Het model is ooit gewisseld van
+`qwen3.8:27b-mtp-q8_0` — controleer bij een modelwissel altijd even welke niveaus
+het nieuwe model kent.
 Wijzigen: `hermes cron edit 9fdb72d72018 --reasoning-effort <niveau>`.
 
 ## Rondes, eindtijd en DONE
@@ -40,10 +43,11 @@ van één verandering te maken:
 
 1. Elke ronde begint met `date`. Vanaf 04:15 begint de agent geen nieuwe ronde meer.
    Het model ziet zelf geen klok.
-2. Verbetering maken, `check.sh` draaien, `after.png` bekijken, de 3 duidelijkste
-   fouten benoemen en oplossen. Minstens 3 rondes, tenzij de tijd op is; wie vroeg
-   klaar is, pakt het volgende punt uit "Vervolg volgende nacht" en werkt door tot
-   de cutoff van 04:15.
+2. Verbetering maken, check.sh draaien, after.png (+ after.mobile.png) bekijken, de 3
+   duidelijkste fouten benoemen en oplossen. De agent itereert door tot de cutoff:
+   na elke goedgekeurde ronde pakt hij het volgende punt (uit "Vervolg volgende nacht"
+   of de Opdracht); "vroeg klaar" bestaat niet. Rondes klein houden, zodat er per ronde
+   iets te `--save`-en valt.
 3. Is de ronde goed, dan bewaart `check.sh --save` de stand in `.greenhouse/good/`
    als laatste goede tussenstand. Zo niet, dan zet de agent de vorige stand terug.
 4. Afronden: `NOTES.md` schrijven en als allerlaatste stap `.greenhouse/DONE`.
@@ -52,11 +56,10 @@ Waarom zo:
 - **DONE in plaats van "10 minuten niets gewijzigd".** Bij `xhigh` kan het model
   langer dan 10 minuten denken zonder een bestand aan te raken. De oude gate zag dat
   als "klaar" en kon een halve stand live zetten.
-- **Eindtijd 04:15, gate om 04:00 die wacht tot 04:50.** Goedgekeurd werk staat daarmee
-  eerder live (vaak vlak na het afronden, in plaats van pas rond 05:30), en de uiterste
-  wachttijd dekt slotrondes ruim. Vroeg stoppen zonder reden doet de agent niet meer:
-  bij vroeg klaarsten pakt hij het volgende punt uit "Vervolg volgende nacht" en werkt
-  door tot de cutoff.
+- **Start 23:00, itereren tot de cutoff van 04:15, gate om 04:00 die wacht tot 04:50.**
+  Met 5¼ uur per nacht is ~3× zoveel ruimte voor rondes; de agent stopt nooit vrijwillig
+  vroeg maar itereert door tot het fluitje, afronden (NOTES per ronde 1–2 regels + DONE)
+  vóór 04:50. Goedgekeurd werk staat eerder live dan in de oude 05:30-situatie.
 - **Gate-terugkoppeling.** De gate schrijft zijn resultaat naar
   `state/last-gate.txt` en context.sh voert het de volgende nacht aan de agent voor.
   Was de eindstand afgekeurd, dan lost de agent eerst de reden op; ontbreekt het
@@ -123,7 +126,7 @@ geen, dan volgt een reset:
   - wijziging in alleen `greenhouse.html`: goedgekeurd
   - wijziging in `index.html`: afgekeurd (niet toegestaan)
   - `hero3d.js` die een fout gooit: afgekeurd (render-check faalt)
-- Beide Hermes-jobs staan erin: `greenhouse` om 03:00 en `greenhouse-gate` om 04:00 (wacht tot uiterlijk 04:50 op DONE).
+- Beide Hermes-jobs staan erin: `greenhouse` om 23:00 en `greenhouse-gate` om 04:00 (wacht tot uiterlijk 04:50 op DONE).
 - Deploy key staat op GitHub met schrijfrechten. Een `git push --dry-run` via `github-ootes` slaagt.
 - De host key van GitHub staat in `~/.ssh/known_hosts`. De fingerprint is vergeleken met de officiële waarde.
 - Gate dry-runs na de omzetting naar rondes en DONE (2 december, met `GH_WAIT_SEC=0` en aparte log- en notitiepaden):
@@ -154,4 +157,5 @@ geen, dan volgt een reset:
 
 - De agent draait met shell-rechten als `tom`. Wie `greenhouse.md` kan bewerken, stuurt dus 's nachts een agent op deze machine aan. Wat live gaat, blijft beperkt tot de toegestane bestanden.
 - De deploy key is leesbaar voor de agent (zelfde gebruiker). De schade blijft beperkt tot deze ene repo.
-- De pc moet om 03:00 aan staan en de Hermes-gateway moet draaien.
+- De pc moet om 23:00 aan staan en de Hermes-gateway moet draaien. De agent gebruikt de
+  machine 5 uur lang zwaar (GPU/RAM); s avonds werken en de job draaien gaan samen niet.
