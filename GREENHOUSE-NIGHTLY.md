@@ -39,7 +39,9 @@ van één verandering te maken:
 1. Elke ronde begint met `date`. Vanaf 04:15 begint de agent geen nieuwe ronde meer.
    Het model ziet zelf geen klok.
 2. Verbetering maken, `check.sh` draaien, `after.png` bekijken, de 3 duidelijkste
-   fouten benoemen en oplossen. Minstens 3 rondes, tenzij de tijd op is.
+   fouten benoemen en oplossen. Minstens 3 rondes, tenzij de tijd op is; wie vroeg
+   klaar is, pakt het volgende punt uit "Vervolg volgende nacht" en werkt door tot
+   de cutoff van 04:15.
 3. Is de ronde goed, dan bewaart `check.sh --save` de stand in `.greenhouse/good/`
    als laatste goede tussenstand. Zo niet, dan zet de agent de vorige stand terug.
 4. Afronden: `NOTES.md` schrijven en als allerlaatste stap `.greenhouse/DONE`.
