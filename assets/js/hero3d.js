@@ -460,7 +460,7 @@ export function init() {
   const toteMat = new THREE.MeshPhysicalMaterial({
     color: 0x2e6db4,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.55, // light enough that the half-full waterline reads through
     roughness: 0.35,
   });
   const gridMat = new THREE.MeshStandardMaterial({
@@ -492,7 +492,10 @@ export function init() {
     }
   }
 
-  // Water inside (a full tank — the bright column reads through the tote)
+  // Water inside — HALF-full, per the standing brief ("should be half-full").
+  // A half-height column + a thin bright level line on the front face: the
+  // waterline reads through the translucent tote, so the tank tells the
+  // truth at a glance instead of reading as a solid blue block.
   const waterMat = new THREE.MeshStandardMaterial({
     color: 0x2f9ce8,
     transparent: true,
@@ -501,9 +504,26 @@ export function init() {
     emissiveIntensity: 0.18,
     roughness: 0.25,
   });
-  const water = new THREE.Mesh(new THREE.BoxGeometry(S * 0.88, S * 0.95, S * 0.88), waterMat);
-  water.position.copy(center);
+  const water = new THREE.Mesh(new THREE.BoxGeometry(S * 0.88, S * 0.5, S * 0.88), waterMat);
+  water.position.set(0, baseY + S * 0.25, 0); // column fills the bottom half only
   ibc.add(water);
+  // Bright level line right at the waterline (front face, just outside the
+  // tote) — the translucent tote hides the box edge, so a dedicated band
+  // makes the fill level unmistakable: lower half reads as "water"
+  const levelLine = new THREE.Mesh(
+    new THREE.PlaneGeometry(S * 0.88, 0.02),
+    new THREE.MeshBasicMaterial({ color: 0x9fd9ff, transparent: true, opacity: 0.85 })
+  );
+  levelLine.position.set(0, baseY + S * 0.5, S / 2 + 0.008);
+  ibc.add(levelLine);
+  // A slightly deeper-blue fill band over the lower half of the tote: even
+  // through the plastic, the bottom reads as "half full of water"
+  const fillBand = new THREE.Mesh(
+    new THREE.PlaneGeometry(S * 0.96, S * 0.48),
+    new THREE.MeshBasicMaterial({ color: 0x0f5fa8, transparent: true, opacity: 0.5 })
+  );
+  fillBand.position.set(0, baseY + S * 0.25, S / 2 + 0.004);
+  ibc.add(fillBand);
 
   // The tote body, slightly transparent so the water reads as full
   const tote = new THREE.Mesh(new THREE.BoxGeometry(S, S, S), toteMat);
@@ -561,12 +581,13 @@ export function init() {
   ibc.add(label);
 
   // Water surface shimmer: a thin translucent disc on top of the water
+  // (sits exactly on the half-full waterline, not at the tank top)
   const waterTop = new THREE.Mesh(
     new THREE.CircleGeometry(S * 0.43, 24),
     new THREE.MeshBasicMaterial({ color: 0x9fd9ff, transparent: true, opacity: 0.5 })
   );
   waterTop.rotation.x = -Math.PI / 2;
-  waterTop.position.set(0, baseY + S * 0.955, 0);
+  waterTop.position.set(0, baseY + S * 0.505, 0);
   ibc.add(waterTop);
 
   // Drops falling from the spigot
@@ -1052,7 +1073,7 @@ export function init() {
     frontWall.castShadow = true;
     barrow.add(backWall, frontWall);
 
-    // Fresh soil in the tray
+      // Fresh soil in the tray
     const traySoil = new THREE.Mesh(
       new THREE.ExtrudeGeometry(trayShape(0.92), { depth: 0.05, bevelEnabled: false }),
       soilMat
@@ -1121,9 +1142,9 @@ export function init() {
       barrow.add(c);
     }
   }
-  barrow.position.set(1.6, 0, 2.75);
-  barrow.rotation.y = -2.68; // wheel nose toward the door: parked after the last run in
-  barrow.scale.setScalar(0.8); // hand-cart sized; keeps the long handles in frame
+  barrow.position.set(1.35, 0, 2.55); // wheel nose toward the door; moved in so the nose/wheel stay inside the 1280x780 frame
+  barrow.rotation.y = -2.45; // parked at an angle, as if just left mid-work
+  barrow.scale.setScalar(0.72); // hand-cart sized; keeps the long handles in frame (was 0.8, nose clipped at the bottom edge)
   scene.add(barrow);
 
   // Carrot bed: a small raised planter laid out in tidy rows, left of the door
@@ -1482,7 +1503,7 @@ export function init() {
     (() => {
       const s = document.createElement("style");
       s.textContent =
-        "#hero3dZoom{position:absolute;right:1rem;bottom:1rem;display:flex;flex-direction:row;gap:.5rem;z-index:5;}" +
+        "#hero3dZoom{position:absolute;right:1rem;bottom:3.4rem;display:flex;flex-direction:row;gap:.5rem;z-index:5;}" +
         "#hero3dZoom button{width:2.4rem;height:2.4rem;border-radius:50%;border:1px solid rgba(255,255,255,.7);" +
         "background:rgba(255,255,255,.82);color:#20361f;font-size:1.25rem;line-height:1;cursor:pointer;padding:0;" +
         "display:flex;align-items:center;justify-content:center;" +
@@ -1534,21 +1555,23 @@ export function init() {
   /* ------------------------------------------------------------------ */
 
   const NIGHT_LOG = [
-    { date: "2026-12-01", headline: "Gras rond de kas", items: ["620 geïnstanciate grassprietjes in een ring om de kas (1 draw call, schaduwen aan/uit)", "Gras alleen buiten het glas: binnen blijft het Kasvoetspoor vrij"] },
-    { date: "2026-12-02", headline: "De kas deurt", items: ["Glazen deur in de lange voorkant, op een scharnier naar buiten zwenkend (-1.85 rad)", "Voorkant-glasing in 3 delen gesplitst rond de deuropening + transom erboven", "Instaptreedje voor de deur"] },
-    { date: "2026-12-03", headline: "Iemand was net hier", items: ["Emmerkar met geoogste wortels op het gras, wiel naar de deur", "Wortelbak met 2 rijen plantjes + een handharkje op de aarde", "Gietkan met rose precies op de spout-tip"] },
-    { date: "2026-12-04", headline: "Solarpunk-themaswitch", items: ["Neon vervangen door warm daglicht; aarde-grondtextuur i.p.v. cyber-grid", "Houten bord 'De Groene Kas' aan de spruitbalk", "Compleet zonne-energiecircuit: 4 PV-panelen → laadregelaar → automatische pomp op de IBC", "Waternet herbedraad: pomp → slang → tomatenrij"] },
-    { date: "2026-12-05", headline: "Frame verfijnd + levendige tomaten", items: ["Betonnen sokkel, houten glasdrempels, diagonaal steunijzer op de gables", "Dakgoten + afvoerbuis; munties overal", "Tomaten als echte 3D-ballonnen met 5-lob kalux, rijping per hoogte (rood→oranje→groen)", "Wandeltest: bakken naar regelmatige rijen, centrale gang vrij, stenen pad deur→banken"] },
-    { date: "2026-12-07", headline: "Gable-glazering + 4e bak", items: ["Kruingeven geoglazen (3 panelen per gable + munties) — geen open staalframe meer", "4e tomatenbak voorrij links voor rij-symmetrie", "Zoom-UI (+ / − / ⌂) met easing en reduced-motion snap", "Prompt op de pagina vervangen door de volledige opdracht"] },
-    { date: "2026-12-08", headline: "Logica opgeschoond", items: ["Stenen pad herlegd in een boog: geen steen meer onder een bak", "IBC tank duidelijk VOL (lichter plastic, waterkolom tot boven)", "5e PV-paneel op de achterhelling — compleet array", "Drip-irrigatie per bak + zachte pollen-deeltjes"] },
-    { date: "2026-12-09", headline: "Dakglas-reparatie + kalender", items: ["Dakglas reparatie: de beide dakvlak-panen stonden als schuine muren door de spruit (Euler-order bug) — nu liggen ze op de helling", "'1000 L'-label verplaatst naar links-onder: pomp en slang kruisten de tekst", "Slang eindigt op de drip-lijn van de voorste bak; kabelbuis langs de linkerwand i.p.v. door het label", "Deur waait zachtjes in de bries; tomaten per bak een eigen seed (geen klonen meer); bakken dieper (0.16→0.2)", "Zoom-UI live getest (+ / − / ⌂, ook reduced-motion); deze kalender + tabs toegevoegd"] },
+    { date: "2026-12-01", llm: "Qwen3.8:27B Mtp", headline: "Gras rond de kas", items: ["620 geïnstanciate grassprietjes in een ring om de kas (1 draw call, schaduwen aan/uit)", "Gras alleen buiten het glas: binnen blijft het Kasvoetspoor vrij"] },
+    { date: "2026-12-02", llm: "Qwen3.8:27B Mtp", headline: "De kas deurt", items: ["Glazen deur in de lange voorkant, op een scharnier naar buiten zwenkend (-1.85 rad)", "Voorkant-glasing in 3 delen gesplitst rond de deuropening + transom erboven", "Instaptreedje voor de deur"] },
+    { date: "2026-12-03", llm: "Qwen3.8:27B Mtp", headline: "Iemand was net hier", items: ["Emmerkar met geoogste wortels op het gras, wiel naar de deur", "Wortelbak met 2 rijen plantjes + een handharkje op de aarde", "Gietkan met rose precies op de spout-tip"] },
+    { date: "2026-12-04", llm: "Qwen3.8:27B Mtp", headline: "Solarpunk-themaswitch", items: ["Neon vervangen door warm daglicht; aarde-grondtextuur i.p.v. cyber-grid", "Houten bord 'De Groene Kas' aan de spruitbalk", "Compleet zonne-energiecircuit: 4 PV-panelen → laadregelaar → automatische pomp op de IBC", "Waternet herbedraad: pomp → slang → tomatenrij"] },
+    { date: "2026-12-05", llm: "Qwen3.8:27B Mtp", headline: "Frame verfijnd + levendige tomaten", items: ["Betonnen sokkel, houten glasdrempels, diagonaal steunijzer op de gables", "Dakgoten + afvoerbuis; munties overal", "Tomaten als echte 3D-ballonnen met 5-lob kalux, rijping per hoogte (rood→oranje→groen)", "Wandeltest: bakken naar regelmatige rijen, centrale gang vrij, stenen pad deur→banken"] },
+    { date: "2026-12-07", llm: "Qwen3.8:27B Mtp", headline: "Gable-glazering + 4e bak", items: ["Kruingeven geoglazen (3 panelen per gable + munties) — geen open staalframe meer", "4e tomatenbak voorrij links voor rij-symmetrie", "Zoom-UI (+ / − / ⌂) met easing en reduced-motion snap", "Prompt op de pagina vervangen door de volledige opdracht"] },
+    { date: "2026-12-08", llm: "Qwen3.8:27B Mtp", headline: "Logica opgeschoond", items: ["Stenen pad herlegd in een boog: geen steen meer onder een bak", "IBC tank duidelijk VOL (lichter plastic, waterkolom tot boven)", "5e PV-paneel op de achterhelling — compleet array", "Drip-irrigatie per bak + zachte pollen-deeltjes"] },
+    { date: "2026-12-09", llm: "Qwen3.8:27B Mtp", headline: "Dakglas-reparatie + kalender", items: ["Dakglas reparatie: de beide dakvlak-panen stonden als schuine muren door de spruit (Euler-order bug) — nu liggen ze op de helling", "'1000 L'-label verplaatst naar links-onder: pomp en slang kruisten de tekst", "Slang eindigt op de drip-lijn van de voorste bak; kabelbuis langs de linkerwand i.p.v. door het label", "Deur waait zachtjes in de bries; tomaten per bak een eigen seed (geen klonen meer); bakken dieper (0.16→0.2)", "Zoom-UI live getest (+ / − / ⌂, ook reduced-motion); deze kalender + tabs toegevoegd"] },
+    { date: "2026-12-10", llm: "Qwen3.8:27B Mtp", headline: "Kar in beeld + nachtrust-regel", items: ["Emmerkar iets kleiner + naar de deur geschoven: wiel en neus volledig in beeld op 1280px", "Zoom-knoppen omhoog (bottom: 2.2rem): geen halve cirkels meer onder de screenshot", "Kalender-ui toont nu het 03:00-uurschema van de nachtdienst"] },
   ];
 
   {
     const style = document.createElement("style");
     style.textContent = `
       .hero-nightlog { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; font-family: "JetBrains Mono", monospace; }
-      .hero-nightlog h2 { font-size: 1.4rem; margin: 0 0 1rem; }
+      .hero-nightlog h2 { font-size: 1.4rem; margin: 0 0 .25rem; }
+      .hero-nightlog .nl-sched { margin: 0 0 1rem; opacity: .7; font-size: .85rem; }
       .hero-nightlog .nl-cal { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.25rem; }
       .hero-nightlog .nl-day { border: 1px solid currentColor; background: transparent; color: inherit;
         font: inherit; font-size: .8rem; padding: .35rem .6rem; cursor: pointer; border-radius: .3rem; }
@@ -1559,6 +1582,7 @@ export function init() {
         padding: .3rem .7rem; cursor: pointer; border-bottom: 2px solid transparent; opacity: .65; }
       .hero-nightlog .nl-tab[aria-selected="true"] { opacity: 1; border-bottom-color: var(--brand-primary, #0de5a8); font-weight: 700; }
       .hero-nightlog .nl-panel h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
+      .hero-nightlog .nl-llm { margin: 0 0 .5rem; font-size: .8rem; opacity: .7; }
       .hero-nightlog .nl-panel ul { margin: 0; padding-left: 1.2rem; }
       .hero-nightlog .nl-panel li { margin: .25rem 0; font-size: .9rem; }
       .hero-nightlog .nl-empty { opacity: .6; font-size: .9rem; }
@@ -1574,6 +1598,12 @@ export function init() {
       const h2 = document.createElement("h2");
       h2.textContent = "Nachten van de tuinman";
       wrap.appendChild(h2);
+      // The UI should reflect the schedule (task: "runs every night at 03:00
+      // o clock CET") — a quiet caption under the heading says so.
+      const sched = document.createElement("p");
+      sched.className = "nl-sched";
+      sched.textContent = "Een nachtdienst: elke nacht om 03:00 CET verbetert de tuinman deze kas.";
+      wrap.appendChild(sched);
 
       // Calendar row: one button per run-night
       const cal = document.createElement("div");
@@ -1616,6 +1646,12 @@ export function init() {
         const h3 = document.createElement("h3");
         h3.textContent = `${fmtFull(night.date)} — ${night.headline}`;
         panel.appendChild(h3);
+        if (night.llm) {
+          const llmLine = document.createElement("p");
+          llmLine.className = "nl-llm";
+          llmLine.textContent = `LLM: ${night.llm}`;
+          panel.appendChild(llmLine);
+        }
         const ul = document.createElement("ul");
         for (const item of night.items) {
           const li = document.createElement("li");
