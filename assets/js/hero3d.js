@@ -146,6 +146,8 @@ export function init() {
       // Keep the objects that sit on the grass clear too (wheelbarrow, carrot bed)
       if (((x - 1.9) / 1.2) ** 2 + ((z - 2.8) / 1.0) ** 2 < 1) continue;
       if ((x + 2.3) ** 2 + (z - 2.4) ** 2 < 1.1) continue;
+      // The IBC tank now stands just outside the front wall — keep its pallet clear
+      if (((x + 1.1) / 1.05) ** 2 + ((z - 2.75) / 0.95) ** 2 < 1) continue;
       const s = 0.65 + Math.random() * 1.0;
       pos.set(x, 0, z);
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI);
@@ -219,10 +221,18 @@ export function init() {
     beam(V(x, EAVE, hd), V(x, RIDGE, 0));
     beam(V(x, 1, -hd), V(x, 1, hd)); // mid rail
   }
-  // Eave beams + mid rails along the long walls
+  // Eave beams + mid rails along the long walls. The front wall's mid rail
+  // (y=1) is split around the door opening: a frame bar must not cross the
+  // doorway ("make sure no frameparts of the greenhouse are in the way" —
+  // 12-11 child-review; the rail used to run straight through the opening).
   for (const z of [-hd, hd]) {
     beam(V(-hw, EAVE, z), V(hw, EAVE, z));
-    beam(V(-hw, 1, z), V(hw, 1, z));
+    if (z === hd) {
+      beam(V(-hw, 1, z), V(DOOR_X0, 1, z));
+      beam(V(DOOR_X1, 1, z), V(hw, 1, z));
+    } else {
+      beam(V(-hw, 1, z), V(hw, 1, z));
+    }
   }
   // Ridge
   beam(V(-hw, RIDGE, 0), V(hw, RIDGE, 0), frameMat, 0.035);
@@ -414,7 +424,11 @@ export function init() {
   // The gable triangles read best with a slightly stronger tint than the
   // side panes — same glass, just a touch denser so the ends look closed.
   const gableGlassMat = glassMat.clone();
-  gableGlassMat.opacity = 0.28;
+  // 12-11 plan item 2: 0.28→0.35. NB: de kruingaven staan vrijwel op de
+  // beeldrand (vanaf de vaste camera bijna op de kop gezien), dus de tint is
+  // in de screenshot niet meetbaar — wel meer consequent ten opzichte van de
+  // wanden op andere viewports.
+  gableGlassMat.opacity = 0.35;
   function gableGlass(xSide, pts) {
     // pts: (z, y) pairs of one closed polygon in the plane x = xSide
     const pos = [];
@@ -524,6 +538,28 @@ export function init() {
   );
   fillBand.position.set(0, baseY + S * 0.25, S / 2 + 0.004);
   ibc.add(fillBand);
+  // Bright waterline ring around the WHOLE tote at y = baseY + 0.5S: four
+  // thin rails hugging the walls, so the half-full level reads from every
+  // side (and through the translucent walls on the far side), not just as
+  // the front panel's two-tone band. Architect plan item 1 (12-11).
+  const waterlineMat = new THREE.MeshBasicMaterial({ color: 0x87ceeb });
+  const ringY = baseY + S * 0.5;
+  const ringOff = S / 2 + 0.012;
+  const ringLen = S + 0.03;
+  const ringGeoX = new THREE.CylinderGeometry(0.014, 0.014, ringLen, 6);
+  ringGeoX.rotateZ(Math.PI / 2); // rail along X
+  const ringGeoZ = new THREE.CylinderGeometry(0.014, 0.014, ringLen, 6);
+  ringGeoZ.rotateX(Math.PI / 2); // rail along Z
+  for (const sz of [-1, 1]) {
+    const rail = new THREE.Mesh(ringGeoX, waterlineMat);
+    rail.position.set(0, ringY, sz * ringOff);
+    ibc.add(rail);
+  }
+  for (const sx of [-1, 1]) {
+    const rail = new THREE.Mesh(ringGeoZ, waterlineMat);
+    rail.position.set(sx * ringOff, ringY, 0);
+    ibc.add(rail);
+  }
 
   // The tote body, slightly transparent so the water reads as full
   const tote = new THREE.Mesh(new THREE.BoxGeometry(S, S, S), toteMat);
@@ -601,7 +637,13 @@ export function init() {
     drops.push({ mesh: drop, offset: i / 3 });
   }
 
-  ibc.position.set(-1.6, 0, 0.55);
+  // Opdracht: "The tank should be located just outside of the greenhouse."
+  // The tank now stands just outside the front wall, left of the door
+  // (brief-compliant): footprint x -1.65..-0.55, z 2.2..3.3 — close enough
+  // to read as "just outside", clear of the door opening, the step, the
+  // wheelbarrow and the carrot bed, and fully inside the frame at every
+  // camera-drift phase from the fixed front camera.
+  ibc.position.set(-1.1, 0, 2.75);
   ibc.rotation.y = 0.18;
   scene.add(ibc);
 
@@ -715,22 +757,28 @@ export function init() {
   controller.rotation.y = 0.35; // face the viewer
   scene.add(controller);
 
-  // Conduit: rear panel → controller → down the post → along the floor → pump.
-  // The floor run hugs the left wall (x ≈ -2.8) and turns up *behind* the
-  // tank (z ≈ -1.0) before climbing to the pump, so no conduit crosses the
-  // "1000 L" label on the tank's front face.
+  // Conduit: rear panel → controller → down the post → along the floor →
+  // through the open doorway (over the step) → up to the pump on the tank.
+  // The tank now stands outside the front wall, so the conduit makes the same
+  // trip as the hose: the doorway is the only way in or out.
   const pumpPointLocal = ibc.localToWorld(V(0.0, baseY + 0.78, S / 2 + 0.02));
   const conduitCurve = new THREE.CatmullRomCurve3([
     V(-2.2, 2.9, -0.95), // rear-edge of the back-left panel
     V(-2.45, 2.3, -0.95),
     V(-2.4, 1.74, -0.9), // top of the controller post
     V(-2.4, 0.3, -0.9),
-    V(-2.8, 0.12, -0.95),
-    V(-2.82, 0.12, -0.4),
-    V(-2.6, 0.12, 0.2),
-    V(-2.25, 0.14, 0.5),
-    V(-2.05, 0.45, 0.75),
-    V(-1.85, 0.85, 0.95),
+    V(-2.8, 0.12, -0.9),
+    V(-2.82, 0.12, 0.2),
+    V(-2.7, 0.12, 1.2),
+    V(-2.2, 0.12, 1.8),
+    V(-1.2, 0.12, 1.9),
+    V(-0.2, 0.13, 1.95),
+    V(0.7, 0.14, 1.98),
+    V(1.35, 0.17, 2.3), // over the doorstep, through the open doorway
+    V(1.35, 0.13, 2.75),
+    V(0.6, 0.12, 3.1),
+    V(-0.3, 0.12, 3.3),
+    V(-0.85, 0.25, 3.35),
     pumpPointLocal, // up to the auto pump on the tote
   ]);
   const conduit = new THREE.Mesh(new THREE.TubeGeometry(conduitCurve, 80, 0.016, 6), conduitMat);
@@ -769,17 +817,20 @@ export function init() {
   scene.add(pump);
 
   // Hose from the pump outlet, laid along the floor to the tomato beds.
-  // It leaves the pump heading right and drops clear of the tank's label
-  // column, then runs along the front glass and ends ON the front-right
-  // bed's drip line — the water visibly reaches the plants.
+  // With the tank now OUTSIDE the front wall (opdracht), the hose leaves the
+  // pump, drops to the ground, runs east along the outside of the front wall,
+  // crosses OVER the doorstep at the open doorway (the only opening), and ends
+  // ON the front-right bed's drip line — the water visibly reaches the plants.
   const pumpOutlet = pump.position.clone().add(V(0, 0.16, 0));
   const hoseCurve = new THREE.CatmullRomCurve3([
     pumpOutlet,
-    V(-1.05, 0.65, 1.5),
-    V(-0.55, 0.1, 1.85),
-    V(0.5, 0.05, 1.88),
-    V(1.2, 0.05, 1.7),
-    V(1.7, 0.06, 1.35),
+    V(-0.85, 0.5, 3.1),
+    V(-0.75, 0.07, 2.8),
+    V(-0.2, 0.06, 2.55),
+    V(0.4, 0.07, 2.35),
+    V(0.85, 0.15, 2.15), // over the doorstep, through the open doorway
+    V(1.3, 0.06, 1.9),
+    V(1.7, 0.05, 1.55),
     V(2.0, 0.2, 1.15), // ends on the bed's drip line — supply connected
   ]);
   const hose = new THREE.Mesh(
@@ -1267,7 +1318,9 @@ export function init() {
     handle.castShadow = true;
     wateringCan.add(handle);
   }
-  wateringCan.position.set(-1.15, 0, 2.6);
+  // Moved out of the tank's new footprint (the tank now stands here):
+  // the can sits between the tank and the door, still in the work zone.
+  wateringCan.position.set(-0.3, 0, 2.4);
   wateringCan.rotation.y = -0.3;
   scene.add(wateringCan);
 
@@ -1298,6 +1351,26 @@ export function init() {
     st.receiveShadow = true;
     scene.add(st);
   }
+  // Two larger "landing stones" right inside the doorway (architect plan
+  // item 3, 12-11): they anchor the door→aisle route as stepping stones
+  // after the threshold. The plan proposed (1.0,1.5) and (0.7,1.0), but
+  // (0.7,1.0) sits inside the front-left tomato bed's footprint
+  // (x 0.195..1.005, z 0.445..1.255) — so the pair is shifted to clear
+  // it: (1.35,1.5) and (0.85,1.62), both safely on the bare floor strip
+  // between the bed's front edge and the front wall.
+  const bigStoneGeo = new THREE.CylinderGeometry(0.3, 0.32, 0.05, 9);
+  for (const [px, pz, ry] of [
+    [1.35, 1.5, 0.4],
+    [0.85, 1.62, 1.1],
+  ]) {
+    const st = new THREE.Mesh(bigStoneGeo, stoneMat);
+    st.position.set(px, 0.025, pz);
+    st.rotation.y = ry;
+    st.scale.set(1, 1, 0.85);
+    st.castShadow = true;
+    st.receiveShadow = true;
+    scene.add(st);
+  }
 
   /* ------------------------------------------------------------------ */
   /* Grapevines outside (front wall, above the eaves)                   */
@@ -1311,13 +1384,21 @@ export function init() {
   });
   const grapeGeo = new THREE.SphereGeometry(0.05, 8, 6);
 
-  function grapeCluster(parent, pos) {
+  // Seeded per cluster (architect plan item 4, 12-11): the plan assumed
+  // Math.random berry positions; the code actually used a fixed golden-angle
+  // spiral (a = i * 2.4), so every cluster was an identical clone. Now each
+  // cluster gets its own mulberry32 seed (like the tomato beds): berry count,
+  // angle, radius and drop vary per cluster, yet stay identical across loads.
+  function grapeCluster(parent, pos, seed = 1) {
+    const rnd = mulberry32(seed * 2654435761);
     const cluster = new THREE.Group();
-    for (let i = 0; i < 9; i++) {
-      const g = i / 9;
+    const n = 9 + Math.floor(rnd() * 4); // 9–12 berries per bunch
+    for (let i = 0; i < n; i++) {
+      const g = i / n;
       const berry = new THREE.Mesh(grapeGeo, grapeMat);
-      const a = i * 2.4;
-      berry.position.set(Math.cos(a) * 0.055 * (1 - g * 0.6), -g * 0.22, Math.sin(a) * 0.055 * (1 - g * 0.6));
+      const a = i * 2.4 + rnd() * 0.9;
+      const r = 0.055 * (0.8 + rnd() * 0.5) * (1 - g * 0.6);
+      berry.position.set(Math.cos(a) * r, -g * 0.22 - rnd() * 0.02, Math.sin(a) * r);
       berry.castShadow = true;
       cluster.add(berry);
     }
@@ -1357,10 +1438,10 @@ export function init() {
     scene.add(leaf);
     sway(leaf, "z", 0.12, 1.6, i);
   }
-  grapeCluster(scene, vineCurve.getPoint(0.16).add(V(0, -0.05, 0)));
-  grapeCluster(scene, vineCurve.getPoint(0.3).add(V(0, -0.05, 0)));
-  grapeCluster(scene, vineCurve.getPoint(0.42).add(V(0, -0.05, 0)));
-  grapeCluster(scene, vineCurve.getPoint(0.9).add(V(0, -0.05, 0)));
+  grapeCluster(scene, vineCurve.getPoint(0.16).add(V(0, -0.05, 0)), 101);
+  grapeCluster(scene, vineCurve.getPoint(0.3).add(V(0, -0.05, 0)), 102);
+  grapeCluster(scene, vineCurve.getPoint(0.42).add(V(0, -0.05, 0)), 103);
+  grapeCluster(scene, vineCurve.getPoint(0.9).add(V(0, -0.05, 0)), 104);
 
   // Side gable vines: the same vine runs along each gable's mid rail, with
   // clusters drooping over the glass — the structure reads as well-tended
@@ -1391,8 +1472,8 @@ export function init() {
       scene.add(leaf);
       sway(leaf, "z", 0.11, 1.5, i + gx);
     }
-    grapeCluster(scene, sideCurve.getPoint(0.28).add(V(0, -0.05, 0)));
-    grapeCluster(scene, sideCurve.getPoint(0.7).add(V(0, -0.05, 0)));
+    grapeCluster(scene, sideCurve.getPoint(0.28).add(V(0, -0.05, 0)), gx < 0 ? 201 : 211);
+    grapeCluster(scene, sideCurve.getPoint(0.7).add(V(0, -0.05, 0)), gx < 0 ? 202 : 212);
   }
 
   /* ------------------------------------------------------------------ */
@@ -1461,7 +1542,11 @@ export function init() {
   /* Sizing, motion, lifecycle                                          */
   /* ------------------------------------------------------------------ */
 
-  let baseDistance = 5.6;
+  // 12-11: 5.6 → 6.5 — the tank moved outside the front wall (opdracht),
+  // which put the whole foreground row (tank, gieter, emmerkar, slang) below
+  // the desktop frame's bottom edge. Pulling the camera back restores it, the
+  // same way the mobile view already frames the scene.
+  let baseDistance = 6.5;
   let mouse = { x: 0, y: 0 }; // target
   let mouseSmooth = { x: 0, y: 0 }; // eased target
   let visible = true;
@@ -1475,7 +1560,7 @@ export function init() {
     // Pull the camera back so the whole greenhouse fits on narrow screens
     const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
     const widthNeeded = 7.8 / (2 * Math.tan(halfFov) * camera.aspect);
-    baseDistance = Math.max(5.6, widthNeeded);
+    baseDistance = Math.max(6.5, widthNeeded);
     camera.updateProjectionMatrix();
     if (reducedMotion || !visible) renderer.render(scene, camera);
   }
@@ -1541,6 +1626,19 @@ export function init() {
   zoomBtn("+", "Inzoomen", () => setZoom(zoomState.target * 0.82));
   zoomBtn("−", "Uitzoomen", () => setZoom(zoomState.target * 1.22));
   zoomBtn("⌂", "Standafstand herstellen", () => setZoom(1), "hero-zoom-reset");
+  // Mouse-wheel zoom (architect plan item 5, 12-11): scrolling over the hero
+  // zooms like a 3D viewer. The event is only swallowed while the zoom state
+  // actually changes — at the 0.62/2.4 clamp limits the wheel falls through to
+  // normal page scrolling, so the hero can never trap the scroll.
+  container.addEventListener(
+    "wheel",
+    (e) => {
+      const before = zoomState.target;
+      setZoom(zoomState.target * (e.deltaY < 0 ? 0.9 : 1.1));
+      if (zoomState.target !== before) e.preventDefault();
+    },
+    { passive: false }
+  );
   container.appendChild(zoomBox);
 
   /* ------------------------------------------------------------------ */

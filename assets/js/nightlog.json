@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-12-12",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 3,
+    "plan": [],
+    "result": "live gezet (tussenstand: agent niet klaar voor deadline 04:50 (geen DONE))"
+  },
+  {
     "date": "2026-12-10",
     "llm": "Qwen3.8:27B Mtp",
     "headline": "Kar in beeld + nachtrust-regel",
