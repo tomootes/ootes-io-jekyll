@@ -78,10 +78,7 @@
     transition: font-weight 0.2s ease-in-out;
     margin: 1rem auto 0.75rem;
     font-family: var(--font-reading);
-
-    @media (min-width: $break-md) {
-      font-size: var(--font-size-md);
-    }
+    font-size: var(--font-size-reading);
 
     p {
       margin-bottom: 1rem;

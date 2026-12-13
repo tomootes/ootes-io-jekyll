@@ -45,7 +45,12 @@
 
   --font-size-sm: 0.875rem;
   --font-size-md: 1.25rem;
-  --font-size-lg: 1.25rem;
+  --font-size-lg: 1.5rem;
+
+  // Charter has a small x-height (~0.45em vs ~0.52em for JetBrains Mono),
+  // so it needs a larger size than mono to look optically as big. 21px is
+  // what Medium uses for its Charter body text.
+  --font-size-reading: 1.3125rem;
 
   // Font stacks (self-hosted, see _fonts.scss)
   --font-mono: "JetBrains Mono", monospace;
