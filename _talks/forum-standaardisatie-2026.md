@@ -3,7 +3,7 @@ event: "20 jaar Forum Standaardisatie"
 title: "Een vitale stap naar de praktijk: developer tooling voor standaarden"
 tags: ["standaarden", "developer-tooling", "developer-overheid"]
 date: "2026-09-21"
-img: "/assets/img/talks/forum-standaardisatie-2026.png"
+img: "/assets/img/talks/forum-standaardisatie-2026.svg"
 slides: "https://developer-overheid-nl.github.io/slideshows/shows/forum-standaardisatie-jubileum/"
 video: false
 ---
