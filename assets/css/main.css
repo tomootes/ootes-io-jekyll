@@ -2,21 +2,21 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-optical-sizing: auto;
   font-weight: 500;
   font-style: normal;
 }
 
 .jetbrains-mono {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-optical-sizing: auto;
   font-weight: 500;
   font-style: normal;
 }
 
 .jetbrains-mono-bold {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-optical-sizing: auto;
   font-weight: 800;
   font-style: normal;
