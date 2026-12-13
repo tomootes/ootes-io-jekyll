@@ -143,11 +143,19 @@ export function init() {
       // Keep the greenhouse footprint + margin clear: the inside is an enclosed
       // room with soil beds, so grass only grows on the outside of the glass
       if (Math.abs(x) < 3.7 && Math.abs(z) < 2.9) continue;
-      // Keep the objects that sit on the grass clear too (wheelbarrow, carrot bed)
-      if (((x - 1.9) / 1.2) ** 2 + ((z - 2.8) / 1.0) ** 2 < 1) continue;
-      if ((x + 2.3) ** 2 + (z - 2.4) ** 2 < 1.1) continue;
-      // The IBC tank now stands just outside the front wall — keep its pallet clear
-      if (((x + 1.1) / 1.05) ** 2 + ((z - 2.75) / 0.95) ** 2 < 1) continue;
+      // Keep the objects that sit on the grass clear too (wheelbarrow, carrot
+      // bed, IBC tank). Feathered: grass density falls off smoothly toward the
+      // exclusion edge instead of stopping at a hard ellipse boundary (the hard
+      // edge read as a dark "hole" in the lawn — 12-12 child-review).
+      const feather = (ex, ez, rx, rz) => {
+        const d = ((x - ex) / rx) ** 2 + ((z - ez) / rz) ** 2;
+        return d < 1 ? 1 - d : 0; // 1 at centre, 0 at edge
+      };
+      const wFeather = feather(1.9, 2.8, 1.2, 1.0);
+      const cFeather = feather(-2.3, 2.4, 1.05, 1.05);
+      const tFeather = feather(-1.1, 2.75, 1.05, 0.95);
+      const maxFeather = Math.max(wFeather, cFeather, tFeather);
+      if (maxFeather > 0 && Math.random() < maxFeather) continue;
       const s = 0.65 + Math.random() * 1.0;
       pos.set(x, 0, z);
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI);
@@ -463,7 +471,7 @@ export function init() {
   scene.add(greenhouse);
 
   /* ------------------------------------------------------------------ */
-  /* IBC tote — full 1000L watering tank                                */
+  /* IBC tote — 1000 L watering tank, half-full per the brief            */
   /* ------------------------------------------------------------------ */
 
   const ibc = new THREE.Group();
@@ -1290,6 +1298,89 @@ export function init() {
   carrotBed.rotation.y = 0.35;
   scene.add(carrotBed);
 
+  /* Lettuce bed inside, front-left: the opdracht asks for "tomatoes, plus all
+     other kind of vegetables ... growing inside" — with only tomatoes the
+     interior was a one-crop row. The free floor strip on the left (x -3..-1)
+     takes a tidy raised bed of loose-leaf lettuce: clear of the central aisle,
+     the stone path, the controller and the conduit. Seeded like every other
+     bed (mulberry32); all 72 leaves ride in one InstancedMesh = 1 draw call. */
+  const lettuceBed = new THREE.Group();
+  {
+    // Planks + soil, same construction as the carrot bed outside
+    const plank = (w, d, x, z) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.15, d), woodMat);
+      p.position.set(x, 0.075, z);
+      p.castShadow = true;
+      p.receiveShadow = true;
+      lettuceBed.add(p);
+    };
+    plank(1.3, 0.07, 0, -0.315);
+    plank(1.3, 0.07, 0, 0.315);
+    plank(0.07, 0.56, -0.615, 0);
+    plank(0.07, 0.56, 0.615, 0);
+    const bedSoil = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.06, 0.56), soilMat);
+    bedSoil.position.y = 0.14;
+    bedSoil.receiveShadow = true;
+    lettuceBed.add(bedSoil);
+
+    // Loose-leaf lettuce: 2 rows x 4 heads, each a ring of flattened leaves
+    // around a brighter heart. Per-instance colour + seeded jitter, so no two
+    // heads are clones (the same habit as the tomato beds).
+    const rnd = mulberry32(20261213);
+    const leafGeo = new THREE.SphereGeometry(1, 8, 6);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
+    const ROWS = [-0.16, 0.16];
+    const COLS = [-0.45, -0.15, 0.15, 0.45];
+    const LEAVES = 8;
+    const heads = new THREE.InstancedMesh(leafGeo, leafMat, ROWS.length * COLS.length * (LEAVES + 1));
+    {
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const p = new THREE.Vector3();
+      const sc = new THREE.Vector3();
+      const col = new THREE.Color();
+      const eul = new THREE.Euler();
+      let n = 0;
+      for (const tz of ROWS) {
+        for (const tx of COLS) {
+          const cx = tx + (rnd() - 0.5) * 0.04;
+          const cz = tz + (rnd() - 0.5) * 0.05;
+          // Heart: the bright, compact centre of the head
+          eul.set(0, rnd() * Math.PI * 2, 0);
+          q.setFromEuler(eul);
+          p.set(cx, 0.2 + rnd() * 0.015, cz);
+          sc.set(0.05 + rnd() * 0.012, 0.042 + rnd() * 0.012, 0.05 + rnd() * 0.012);
+          m.compose(p, q, sc);
+          heads.setMatrixAt(n, m);
+          col.setHSL(0.24 + rnd() * 0.04, 0.52, 0.46 + rnd() * 0.08);
+          heads.setColorAt(n, col);
+          n++;
+          // Ring of loose outer leaves, arcing up and out over the rim
+          for (let i = 0; i < LEAVES; i++) {
+            const a = (i / LEAVES) * Math.PI * 2 + rnd() * 0.5;
+            const rr = 0.075 + rnd() * 0.035;
+            eul.set((rnd() - 0.5) * 0.55, a + (rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.55);
+            q.setFromEuler(eul);
+            p.set(cx + Math.cos(a) * rr, 0.175 + rnd() * 0.03, cz + Math.sin(a) * rr * 0.85);
+            sc.set(0.05 + rnd() * 0.02, 0.018 + rnd() * 0.01, 0.07 + rnd() * 0.03);
+            m.compose(p, q, sc);
+            heads.setMatrixAt(n, m);
+            col.setHSL(0.26 + rnd() * 0.07, 0.48 + rnd() * 0.18, 0.26 + rnd() * 0.16);
+            heads.setColorAt(n, col);
+            n++;
+          }
+        }
+      }
+      heads.count = n;
+      heads.instanceMatrix.needsUpdate = true;
+      if (heads.instanceColor) heads.instanceColor.needsUpdate = true;
+    }
+    heads.castShadow = true;
+    lettuceBed.add(heads);
+  }
+  lettuceBed.position.set(-1.9, 0, 1.0);
+  scene.add(lettuceBed);
+
   // Watering can by the door step, spout aimed at the beds inside
   const wateringCan = new THREE.Group();
   {
@@ -1325,11 +1416,11 @@ export function init() {
   scene.add(wateringCan);
 
   /* Interior stepping-stone path, laid on the packed-earth floor: door
-     step → down the left aisle, between the IBC tank and the front-left
-     tomato bed → on to the back row. The route hugs the tank side so no
-     stone ends up under a bed (the old straight line ran through the
-     front-left bed's corner). The water hose lies just in front, along
-     the glass — a sensible, recently-used route. */
+     step → down the left-centre aisle → on to the back row. The route clears
+     every bed (the old straight line ran through the front-left bed's corner).
+     The IBC tank now stands OUTSIDE the front wall (opdracht), so the path no
+     longer runs between tank and bed; the hose + conduit make the same trip as
+     a walker: over the doorstep, through the open doorway. */
   const stoneGeo = new THREE.CylinderGeometry(0.2, 0.21, 0.04, 9);
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d8a80, roughness: 0.9 });
   const pathPts = [
@@ -1426,6 +1517,22 @@ export function init() {
   const vine = new THREE.Mesh(new THREE.TubeGeometry(vineCurve, 48, 0.028, 6), vineMat);
   vine.castShadow = true;
   scene.add(vine);
+  // Training wire along the front vine (12-12 child-review: the vine garland
+  // read as floating with no visible support along its span). A thin dark wire
+  // just below the vine — what a real trellis has; the side vines ride the
+  // mid rail, which is their support.
+  const wireCurve = new THREE.CatmullRomCurve3(
+    vineCurve.points.map((p) => V(p.x, p.y - 0.055, p.z + 0.012)),
+    false,
+    "catmullrom",
+    0.3
+  );
+  const wire = new THREE.Mesh(
+    new THREE.TubeGeometry(wireCurve, 48, 0.007, 5),
+    new THREE.MeshStandardMaterial({ color: 0x3a4046, metalness: 0.8, roughness: 0.4 })
+  );
+  wire.castShadow = true;
+  scene.add(wire);
 
   for (let i = 0; i < 16; i++) {
     const t = (i + 0.5) / 16;
@@ -1506,8 +1613,12 @@ export function init() {
   const pPositions = new Float32Array(PARTICLES * 3);
   const pSpeeds = new Float32Array(PARTICLES);
   for (let i = 0; i < PARTICLES; i++) {
+    // Pollen drifts in the garden air, low and close to the plants (12-12
+    // child-review: motes up at y≈4 read as white stars scattered across the
+    // open sky). Kept below eye level (~1.7) so every mote projects against
+    // the ground/greenhouse, never against the blue sky.
     pPositions[i * 3] = (Math.random() - 0.5) * 10;
-    pPositions[i * 3 + 1] = Math.random() * 4;
+    pPositions[i * 3 + 1] = 0.1 + Math.random() * 1.75;
     pPositions[i * 3 + 2] = (Math.random() - 0.5) * 7;
     pSpeeds[i] = 0.05 + Math.random() * 0.12;
   }
@@ -1647,9 +1758,12 @@ export function init() {
   /* The task asks for a calendar with the days the job has been running,  */
   /* clickable days showing the summary, and tabs per day. Only this file   */
   /* and greenhouse.html are in scope, so the whole widget (styles, data,   */
-  /* behaviour) lives here and is injected under the hero figure. The       */
-  /* NIGHT_LOG data is refreshed each night by the gardener — same habit    */
-  /* as the prompt blockquote in greenhouse.html.                           */
+  /* behaviour) lives here and is injected under the hero figure.           */
+  /* The calendar loads assets/js/nightlog.json (written nightly by the     */
+  /* deployment gate) and merges it with the embedded list below by date —  */
+  /* the json wins on overlap. The embedded list is only the fallback for    */
+  /* local file:// use, where the fetch cannot run. (Opdracht: "remove the  */
+  /* manual-data-refresh habit".)                                           */
   /* ------------------------------------------------------------------ */
 
   const NIGHT_LOG = [
@@ -1696,11 +1810,11 @@ export function init() {
       const h2 = document.createElement("h2");
       h2.textContent = "Nachten van de tuinman";
       wrap.appendChild(h2);
-      // The UI should reflect the schedule (task: "runs every night at 03:00
+      // The UI should reflect the schedule (task: "runs every night at 23:00
       // o clock CET") — a quiet caption under the heading says so.
       const sched = document.createElement("p");
       sched.className = "nl-sched";
-      sched.textContent = "Een nachtdienst: elke nacht om 03:00 CET verbetert de tuinman deze kas.";
+      sched.textContent = "Een nachtdienst: elke nacht om 23:00 CET verbetert de tuinman deze kas.";
       wrap.appendChild(sched);
 
       // Calendar row: one button per run-night
@@ -1731,57 +1845,114 @@ export function init() {
         return dt.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
       };
 
-      let current = NIGHT_LOG.length - 1; // open the newest night by default
-      const dayBtns = [];
-      const tabBtns = [];
+      // Merged night list: starts as the embedded fallback, then the fetched
+      // nightlog.json is merged in by date (the json wins on overlap).
+      let nights = NIGHT_LOG.slice();
+      let current = nights.length - 1; // open the newest night by default
+      let dayBtns = [];
+      let tabBtns = [];
 
       const select = (i) => {
         current = i;
         dayBtns.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
         tabBtns.forEach((b, j) => b.setAttribute("aria-selected", String(j === i)));
         panel.textContent = "";
-        const night = NIGHT_LOG[i];
+        const night = nights[i];
+        if (!night) return;
         const h3 = document.createElement("h3");
-        h3.textContent = `${fmtFull(night.date)} — ${night.headline}`;
+        h3.textContent = `${fmtFull(night.date)} — ${night.headline || ""}`;
         panel.appendChild(h3);
+        // Both LLMs per night when present: the executor and the architect.
         if (night.llm) {
           const llmLine = document.createElement("p");
           llmLine.className = "nl-llm";
           llmLine.textContent = `LLM: ${night.llm}`;
           panel.appendChild(llmLine);
         }
+        if (night.architect) {
+          const archLine = document.createElement("p");
+          archLine.className = "nl-llm";
+          archLine.textContent = `Architect: ${night.architect}` +
+            (night.architectMinutes ? ` (${night.architectMinutes} min)` : "");
+          panel.appendChild(archLine);
+        }
         const ul = document.createElement("ul");
-        for (const item of night.items) {
+        for (const item of night.items || []) {
           const li = document.createElement("li");
           li.textContent = item;
           ul.appendChild(li);
         }
-        panel.appendChild(ul);
+        if ((night.items || []).length) panel.appendChild(ul);
+        // The architect's plan for that night — shown when it adds something
+        // beyond the items (nightlog.py currently fills both with the plan).
+        if (Array.isArray(night.plan) && night.plan.length &&
+            JSON.stringify(night.plan) !== JSON.stringify(night.items)) {
+          const planH = document.createElement("p");
+          planH.className = "nl-llm";
+          planH.textContent = "Plan van de architect:";
+          panel.appendChild(planH);
+          const ol = document.createElement("ol");
+          for (const p of night.plan) {
+            const li = document.createElement("li");
+            li.textContent = p;
+            ol.appendChild(li);
+          }
+          panel.appendChild(ol);
+        }
+        if (night.result) {
+          const resLine = document.createElement("p");
+          resLine.className = "nl-llm";
+          resLine.textContent = `Resultaat: ${night.result}`;
+          panel.appendChild(resLine);
+        }
       };
 
-      NIGHT_LOG.forEach((night, i) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "nl-day";
-        b.textContent = fmt(night.date);
-        b.setAttribute("aria-pressed", "false");
-        b.setAttribute("aria-label", fmtFull(night.date));
-        b.addEventListener("click", () => select(i));
-        cal.appendChild(b);
-        dayBtns.push(b);
+      const render = () => {
+        cal.textContent = "";
+        tabs.textContent = "";
+        dayBtns = [];
+        tabBtns = [];
+        nights.forEach((night, i) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "nl-day";
+          b.textContent = fmt(night.date);
+          b.setAttribute("aria-pressed", "false");
+          b.setAttribute("aria-label", fmtFull(night.date));
+          b.addEventListener("click", () => select(i));
+          cal.appendChild(b);
+          dayBtns.push(b);
 
-        const t = document.createElement("button");
-        t.type = "button";
-        t.className = "nl-tab";
-        t.textContent = fmt(night.date);
-        t.setAttribute("role", "tab");
-        t.setAttribute("aria-selected", "false");
-        t.addEventListener("click", () => select(i));
-        tabs.appendChild(t);
-        tabBtns.push(t);
-      });
+          const t = document.createElement("button");
+          t.type = "button";
+          t.className = "nl-tab";
+          t.textContent = fmt(night.date);
+          t.setAttribute("role", "tab");
+          t.setAttribute("aria-selected", "false");
+          t.addEventListener("click", () => select(i));
+          tabs.appendChild(t);
+          tabBtns.push(t);
+        });
+        select(Math.min(current, nights.length - 1));
+      };
 
-      select(current);
+      render();
+      // Live data: same-origin fetch of the gate-written nightlog.json. On
+      // file:// (local use) or when offline the fetch fails silently and the
+      // embedded fallback list stays.
+      fetch("assets/js/nightlog.json", { cache: "no-cache" })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+        .then((json) => {
+          if (!Array.isArray(json) || !json.length) return;
+          const byDate = new Map();
+          for (const n of nights) if (n && n.date) byDate.set(n.date, n);
+          for (const n of json) if (n && n.date) byDate.set(n.date, n); // json wins
+          nights = Array.from(byDate.values()).sort((a, b) => (a.date < b.date ? -1 : 1));
+          current = nights.length - 1;
+          render();
+        })
+        .catch(() => { /* embedded fallback stays */ });
+
       fig.after(wrap);
     }
   }
@@ -1829,11 +2000,11 @@ export function init() {
       }
     }
 
-    // Drifting pollen
+    // Drifting pollen (wrapped low: see the spawn range in init)
     const pos = pGeo.attributes.position;
     for (let i = 0; i < PARTICLES; i++) {
       let y = pos.getY(i) + pSpeeds[i] * dt * 3;
-      if (y > 4) y = 0.05;
+      if (y > 1.9) y = 0.08;
       pos.setY(i, y);
       pos.setX(i, pos.getX(i) + Math.sin(t * 0.5 + i) * 0.0008);
     }
