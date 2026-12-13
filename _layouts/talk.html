@@ -6,11 +6,13 @@
       <main class="project-content">
 
         {% if page.img %}
+        {% unless page.video %}
         <img
           src="{{ page.img }}"
           alt="{{ page.title }}"
           class="w-full rounded-lg shadow-md mb-8"
         />
+        {% endunless %}
         {% endif %}
 
         {% if page.video %}
