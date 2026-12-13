@@ -45,6 +45,15 @@
     gap: 0.5rem;
     flex-wrap: wrap;
     display: block;
+    color: inherit;
+    transition:
+      color 0.2s ease-in-out,
+      transform 0.2s ease-in-out;
+
+    &:hover {
+      color: var(--brand-primary);
+      transform: translateX(0.25rem);
+    }
 
     &--extern {
       color: inherit;
