@@ -1,13 +1,20 @@
 .text-content {
+  // Long-form reading text uses the self-hosted Charter serif
+  // (the font Medium is known for); code keeps the mono identity.
+  font-family: var(--font-reading);
+  line-height: 1.6;
+
+  code,
+  pre {
+    font-family: var(--font-mono);
+  }
+
   p {
     margin-bottom: 2rem;
   }
   p,
   li {
-    // font-family: Arial, Helvetica, sans-serif;
-    // font-family: "Spectral";
-    // margin-bottom: 2rem;
-    font-size: 1.125rem;
+    font-size: var(--font-size-md);
   }
 
   blockquote {
