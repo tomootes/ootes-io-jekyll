@@ -44,8 +44,12 @@
   --gutter-xs: 1rem;
 
   --font-size-sm: 0.875rem;
-  --font-size-md: 1.125rem;
+  --font-size-md: 1.25rem;
   --font-size-lg: 1.25rem;
+
+  // Font stacks (self-hosted, see _fonts.scss)
+  --font-mono: "JetBrains Mono", monospace;
+  --font-reading: "Charter", Georgia, "Times New Roman", Times, serif;
 
   // Content widths
   --content-width: 58rem;
