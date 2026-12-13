@@ -1,10 +1,11 @@
-.about{
-
-    p,li {
-        line-height: 1.5;
-        font-size: 1rem;
-    }
-    ul {
-        margin: .5rem 0;
-    }
+.about {
+  p,
+  li {
+    line-height: 1.5;
+    font-size: var(--font-size-md);
+    font-family: var(--font-reading);
+  }
+  ul {
+    margin: 0.5rem 0;
+  }
 }
