@@ -5,6 +5,14 @@
   <div class="container mt-12 max-w-2xl">
       <main class="project-content">
 
+        {% if page.img %}
+        <img
+          src="{{ page.img }}"
+          alt="{{ page.title }}"
+          class="w-full rounded-lg shadow-md mb-8"
+        />
+        {% endif %}
+
         {% if page.video %}
         <iframe class="w-full mb-8" width="560" height="315" src="{{ page.video }}" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
         {% endif %}
