@@ -1649,6 +1649,31 @@ export function init() {
   const particles = new THREE.Points(pGeo, pMat);
   scene.add(particles);
 
+  /* Contact shadows (grounding): the sun sits high, so its real cast shadows
+     fall tight under the props and barely read — every exterior object looked
+     like it hovered on the flat ground. A soft radial AO blob under each one
+     grounds it in a single cheap pass (flat plane, unlit, no shadow-map cost).
+     Sizes are ~0.3 m wider than each footprint so a soft halo shows at the base. */
+  {
+    const shadowTex = makeContactShadowTexture();
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      depthWrite: false,
+    });
+    const blob = (x, z, sx, sz) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.012, z);
+      m.scale.set(sx, sz, 1);
+      scene.add(m);
+    };
+    blob(ibc.position.x, ibc.position.z, 1.75, 1.75);
+    blob(barrow.position.x, barrow.position.z, 1.55, 1.05);
+    blob(wateringCan.position.x, wateringCan.position.z, 0.66, 0.66);
+    blob(carrotBed.position.x, carrotBed.position.z, 1.75, 1.05);
+  }
+
   /* ------------------------------------------------------------------ */
   /* Sizing, motion, lifecycle                                          */
   /* ------------------------------------------------------------------ */
@@ -1844,6 +1869,21 @@ export function init() {
         const dt = new Date(iso + "T12:00:00");
         return dt.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
       };
+      // Tiny inline-markdown renderer for the night-log lists (opdracht:
+      // "make sure the markdown renders nicely"). The gate writes items/plan
+      // with **bold** markers; without this they showed as literal asterisks.
+      // No dependencies: escape HTML first (so nothing injected can execute),
+      // then apply the few inline markers the log actually uses.
+      const mdInline = (s) => {
+        let h = String(s == null ? "" : s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+        h = h.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>"); // bold
+        h = h.replace(/\*([^*\n]+)\*/g, "<em>$1</em>"); // italic
+        h = h.replace(/`([^`\n]+)`/g, "<code>$1</code>"); // inline code
+        return h;
+      };
 
       // Merged night list: starts as the embedded fallback, then the fetched
       // nightlog.json is merged in by date (the json wins on overlap).
@@ -1879,7 +1919,7 @@ export function init() {
         const ul = document.createElement("ul");
         for (const item of night.items || []) {
           const li = document.createElement("li");
-          li.textContent = item;
+          li.innerHTML = mdInline(item);
           ul.appendChild(li);
         }
         if ((night.items || []).length) panel.appendChild(ul);
@@ -1894,7 +1934,7 @@ export function init() {
           const ol = document.createElement("ol");
           for (const p of night.plan) {
             const li = document.createElement("li");
-            li.textContent = p;
+            li.innerHTML = mdInline(p);
             ol.appendChild(li);
           }
           panel.appendChild(ol);
@@ -2114,6 +2154,21 @@ function makeGroundTexture() {
   tex.repeat.set(9, 9);
   tex.anisotropy = 4;
   return tex;
+}
+
+function makeContactShadowTexture() {
+  // Soft radial ambient-occlusion blob: dark in the middle, fully transparent
+  // at the rim. The sun sits high, so real cast shadows fall tight under the
+  // props and barely read; these blobs give each one a soft dark base so
+  // nothing hovers on the flat ground. One texture, reused by every blob.
+  return makeCanvasTexture(128, 128, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0.0, "rgba(14,18,10,0.55)");
+    g.addColorStop(0.55, "rgba(14,18,10,0.22)");
+    g.addColorStop(1.0, "rgba(14,18,10,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
 }
 
 function makeTextLabelTexture(text) {

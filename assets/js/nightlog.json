@@ -1,5 +1,21 @@
 [
   {
+    "date": "2026-12-15",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [
+      "**Stenen pad visualisatie versterken** (12-10 prioriteit 3): 8 stenen in een boog deur→tank→achterrij zijn logisch maar kunnen beter lezen; voeg 2-3 grotere \"trail\" stenen bij de deuropening of een trade-tunnel-effect. Verifieer op screenshot: het pad leest als bewuste route, niet als losse stenen.",
+      "**Gable-glazering tint checken** (12-10 prioriteit 4): opacity 0.28 is subtiel; als de gables op screenshot nog \"leeg\" lezen, verhoog naar 0.35 alleen voor de kruinglazen. Verifieer: gables lezen als afgesloten glas, niet als open frame."
+    ],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 4,
+    "plan": [
+      "**Stenen pad visualisatie versterken** (12-10 prioriteit 3): 8 stenen in een boog deur→tank→achterrij zijn logisch maar kunnen beter lezen; voeg 2-3 grotere \"trail\" stenen bij de deuropening of een trade-tunnel-effect. Verifieer op screenshot: het pad leest als bewuste route, niet als losse stenen.",
+      "**Gable-glazering tint checken** (12-10 prioriteit 4): opacity 0.28 is subtiel; als de gables op screenshot nog \"leeg\" lezen, verhoog naar 0.35 alleen voor de kruinglazen. Verifieer: gables lezen als afgesloten glas, niet als open frame."
+    ],
+    "result": "live gezet (tussenstand: agent niet klaar voor deadline 04:50 (geen DONE))"
+  },
+  {
     "date": "2026-12-13",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
