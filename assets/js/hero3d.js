@@ -120,11 +120,22 @@ export function init() {
     return geo;
   }
 
-  const GRASS_COUNT = 620;
+  const GRASS_COUNT = 680;
+  const FLOWER_COUNT = 64;
   const grass = new THREE.InstancedMesh(
     makeGrassTuftGeometry(),
     new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }),
     GRASS_COUNT
+  );
+  // Meadow flowers (12-15 night round 3): a few dozen blooms scattered through
+  // the grass ring with the same exclusion/feather rules — the solarpunk lawn
+  // reads as a tended meadow, not a matted turf. One extra draw call.
+  const flowerGeo = new THREE.SphereGeometry(0.03, 6, 5);
+  flowerGeo.scale(1, 0.7, 1);
+  const flowers = new THREE.InstancedMesh(
+    flowerGeo,
+    new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0 }),
+    FLOWER_COUNT
   );
   {
     const m = new THREE.Matrix4();
@@ -133,6 +144,7 @@ export function init() {
     const scl = new THREE.Vector3();
     const col = new THREE.Color();
     let placed = 0;
+    let flowersPlaced = 0;
     let guard = 0;
     while (placed < GRASS_COUNT && guard++ < GRASS_COUNT * 12) {
       // Ring around the greenhouse: dense up close, sparse far out (biased)
@@ -166,14 +178,88 @@ export function init() {
       col.setHSL(0.22 + Math.random() * 0.09, 0.42 + Math.random() * 0.25, 0.24 + Math.random() * 0.15);
       grass.setColorAt(placed, col);
       placed++;
+      // A meadow flower now and then, in the same cleared spot (round 3)
+      if (flowersPlaced < FLOWER_COUNT && Math.random() < 0.12) {
+        pos.set(x, 0.1 + Math.random() * 0.09, z);
+        scl.setScalar(0.8 + Math.random() * 0.8);
+        q.identity();
+        m.compose(pos, q, scl);
+        flowers.setMatrixAt(flowersPlaced, m);
+        const hue = [0.14, 0.14, 0.75, 0.95, 0.0][Math.floor(Math.random() * 5)];
+        const isWhite = hue === 0.0;
+        col.setHSL(hue, isWhite ? 0 : 0.65, isWhite ? 0.92 : 0.6);
+        flowers.setColorAt(flowersPlaced, col);
+        flowersPlaced++;
+      }
     }
     grass.count = placed;
     grass.instanceMatrix.needsUpdate = true;
     if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+    flowers.count = flowersPlaced;
+    flowers.instanceMatrix.needsUpdate = true;
+    if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
   }
   grass.castShadow = true;
   grass.receiveShadow = true;
-  scene.add(grass);
+  scene.add(grass, flowers);
+
+  /* ------------------------------------------------------------------ */
+  /* Distant treeline (12-15 night round 2): the horizon was a flat olive  */
+  /* band meeting the sky. A ring of low hedgemounds plus a few taller      */
+  /* cypresses at r 24-33 gives the solarpunk landscape depth; the scene    */
+  /* fog (16..42) softens them into a soft green distance. No shadows —     */
+  /* they are 25-35 m out, the sun shadow there is wasted detail.           */
+  /* ------------------------------------------------------------------ */
+  {
+    const moundGeo = new THREE.SphereGeometry(1, 10, 8);
+    moundGeo.scale(1, 0.5, 1); // squashed dome
+    const treeMat = new THREE.MeshStandardMaterial({ roughness: 1 });
+    const MOUND_COUNT = 64;
+    const mounds = new THREE.InstancedMesh(moundGeo, treeMat, MOUND_COUNT);
+    const cypGeo = new THREE.ConeGeometry(0.55, 2.8, 7);
+    cypGeo.translate(0, 1.4, 0);
+    const CYP_COUNT = 14;
+    const cyps = new THREE.InstancedMesh(cypGeo, treeMat, CYP_COUNT);
+    {
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const pos = new THREE.Vector3();
+      const scl = new THREE.Vector3();
+      const col = new THREE.Color();
+      let placed = 0;
+      for (let i = 0; i < MOUND_COUNT; i++) {
+        const a = (i / MOUND_COUNT) * Math.PI * 2 + Math.random() * 0.09;
+        const r = 24 + Math.random() * 9;
+        pos.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+        scl.set(2 + Math.random() * 3.5, 0.7 + Math.random() * 1.1, 1.6 + Math.random() * 2.4);
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI);
+        m.compose(pos, q, scl);
+        mounds.setMatrixAt(i, m);
+        col.setHSL(0.25 + Math.random() * 0.08, 0.35 + Math.random() * 0.2, 0.16 + Math.random() * 0.1);
+        mounds.setColorAt(i, col);
+        placed++;
+      }
+      for (let i = 0; i < CYP_COUNT; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 28 + Math.random() * 6;
+        pos.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+        const s = 0.8 + Math.random() * 0.9;
+        // Round 10: lower + darker so the fog absorbs them into the treeline
+        // instead of reading as sharp saturated spikes on the horizon.
+        scl.set(s, s * (0.6 + Math.random() * 0.5), s);
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI);
+        m.compose(pos, q, scl);
+        cyps.setMatrixAt(i, m);
+        col.setHSL(0.27 + Math.random() * 0.06, 0.3, 0.1 + Math.random() * 0.06);
+        cyps.setColorAt(i, col);
+      }
+      mounds.instanceMatrix.needsUpdate = true;
+      if (mounds.instanceColor) mounds.instanceColor.needsUpdate = true;
+      cyps.instanceMatrix.needsUpdate = true;
+      if (cyps.instanceColor) cyps.instanceColor.needsUpdate = true;
+    }
+    scene.add(mounds, cyps);
+  }
 
   /* ------------------------------------------------------------------ */
   /* Greenhouse                                                         */
@@ -860,6 +946,11 @@ export function init() {
 
   const leafGeo = new THREE.SphereGeometry(0.12, 7, 5);
   leafGeo.scale(1.4, 0.35, 1);
+  // Tomato leaves get their own, more elongated blade (12-15 night round 1):
+  // the shared leafGeo (vines + grapes) stays broad, while the tomato tufts
+  // read as individual pointed leaves instead of a pancake whorl.
+  const tomatoLeafGeo = new THREE.SphereGeometry(0.12, 7, 5);
+  tomatoLeafGeo.scale(1.8, 0.26, 0.85);
 
   /* Tomatoes in trusses: real 3-D fruits with a green star calyx and a
      short pedicel, ripening by height — red low, orange mid, green up   */
@@ -981,10 +1072,19 @@ export function init() {
       const cz = Math.cos(i * 2.3 + seed) * 0.05;
       const tuft = new THREE.Group();
       for (let k = 0; k < 5; k++) {
-        const leaf = new THREE.Mesh(leafGeo, k % 2 ? leafMatA : leafMatB);
+        const leaf = new THREE.Mesh(tomatoLeafGeo, k % 2 ? leafMatA : leafMatB);
         const a = (k / 5) * Math.PI * 2 + i * 0.9;
         leaf.position.set(Math.cos(a) * 0.13, 0, Math.sin(a) * 0.13);
-        leaf.rotation.set(rnd() * 0.5 - 0.25, a, 0);
+        // Radial layout with a drooping tip (12-15 round 1): azimuth -a points
+        // the blade's long axis outward from the stem; the tangent-axis rotation
+        // lets the tip hang like a real leaf instead of a flat pancake whorl.
+        const droop = 0.10 + rnd() * 0.28;
+        const qAz = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -a);
+        const qDr = new THREE.Quaternion().setFromAxisAngle(
+          V(-Math.sin(a), 0, Math.cos(a)),
+          -droop
+        );
+        leaf.quaternion.copy(qAz).premultiply(qDr);
         leaf.scale.setScalar(0.8 + rnd() * 0.5);
         leaf.castShadow = true;
         tuft.add(leaf);
@@ -1037,6 +1137,52 @@ export function init() {
   tomatoPlant(2.25, -1.15, 0.85, 23);
   tomatoPlant(2.0, 0.85, 0.9, 37);
   tomatoPlant(0.6, 0.85, 0.9, 53);
+
+  /* Potting bench (12-15 night round 6): a wooden workbench along the inner
+     back-left wall with terracotta pots and a twine coil — the "somebody
+     works here" detail the brief asks for. Kept clear of the central aisle,
+     the door route and the beds (footprint x -1.93..-0.78, z -1.83..-1.41). */
+  {
+    const benchWood = new THREE.MeshStandardMaterial({ color: 0x96703f, roughness: 0.85 });
+    const terraMat = new THREE.MeshStandardMaterial({ color: 0xb0603c, roughness: 0.8 });
+    const bench = new THREE.Group();
+    const top = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 0.42), benchWood);
+    top.position.y = 0.72;
+    top.castShadow = true;
+    bench.add(top);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.05), benchWood);
+        leg.position.set(sx * 0.53, 0.36, sz * 0.17);
+        bench.add(leg);
+      }
+    }
+    // Two upright pots (one with a seedling) + one lying on its side
+    const potGeo = new THREE.CylinderGeometry(0.075, 0.055, 0.11, 10);
+    const pot1 = new THREE.Mesh(potGeo, terraMat);
+    pot1.position.set(-0.32, 0.8, 0);
+    bench.add(pot1);
+    const pot2 = new THREE.Mesh(potGeo, terraMat);
+    pot2.position.set(-0.1, 0.8, 0.06);
+    bench.add(pot2);
+    const pot3 = new THREE.Mesh(potGeo, terraMat);
+    pot3.rotation.z = Math.PI / 2 - 0.1;
+    pot3.position.set(0.3, 0.81, -0.02);
+    bench.add(pot3);
+    const seedling = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), leafMatB);
+    seedling.position.set(-0.32, 0.9, 0);
+    bench.add(seedling);
+    bench.position.set(-1.35, 0, -1.62);
+    scene.add(bench);
+    // A coil of twine on the floor beside the bench
+    const twine = new THREE.Mesh(
+      new THREE.TorusGeometry(0.13, 0.028, 8, 18),
+      new THREE.MeshStandardMaterial({ color: 0xc9b07a, roughness: 0.9 })
+    );
+    twine.rotation.x = -Math.PI / 2;
+    twine.position.set(-0.55, 0.03, -1.45);
+    scene.add(twine);
+  }
 
   /* Drip irrigation: a thin black line runs through each bed along the
      soil line, so the pump → hose → beds story is complete — every plant
@@ -2024,6 +2170,9 @@ export function init() {
     // Gentle sun shimmer through the glass (no hard pulse — it's a lazy day)
     canopyFill.intensity = 10 + Math.sin(t * 0.7) * 0.8;
     earthFill.intensity = 6 + Math.sin(t * 0.5 + 1.2) * 0.5;
+    // Water-surface shimmer (12-15 round 9): the half-full waterline breathes
+    // gently so the tank's water reads as liquid, not a static blue block
+    waterTop.material.opacity = 0.42 + Math.sin(t * 1.1) * 0.1;
     // The charge controller's "sun is in" LED breathes
     ledGlow.emissiveIntensity = 0.55 + Math.sin(t * 2.2) * 0.3;
     // The open door drifts a few degrees with the breeze — the house feels
@@ -2101,13 +2250,42 @@ function makeCanvasTexture(width, height, draw) {
 }
 
 function makeSkyTexture() {
-  return makeCanvasTexture(16, 256, (ctx, w, h) => {
+  // 12-15 night round 4: wider canvas so soft clouds can live in the sky band;
+  // still a pure vertical gradient underneath (deep blue → pale → warm horizon).
+  return makeCanvasTexture(512, 256, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, "#79bdea");
     g.addColorStop(0.55, "#c9e9f4");
     g.addColorStop(1, "#fdf2d3");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+    // Soft clouds: clusters of radial-gradient blobs, kept in the upper band
+    // (the ground plane covers the lower half of the screen anyway).
+    const cloud = (cx, cy, s, a) => {
+      ctx.save();
+      // Pre-squash vertically so the portrait mobile stretch (3x taller) turns
+      // the blobs round-ish again instead of vertical rain-streaks.
+      ctx.translate(cx, cy);
+      ctx.scale(1, 0.35);
+      for (let i = 0; i < 5; i++) {
+        const ox = (Math.random() - 0.5) * 90 * s;
+        const oy = (Math.random() - 0.5) * 16 * s;
+        const r = (18 + Math.random() * 26) * s;
+        const rg = ctx.createRadialGradient(ox, oy, 0, ox, oy, r);
+        rg.addColorStop(0, `rgba(255,255,255,${a})`);
+        rg.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(ox, oy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    cloud(90, 52, 1.1, 0.5);
+    cloud(300, 34, 0.9, 0.42);
+    cloud(452, 70, 1.2, 0.5);
+    cloud(190, 96, 0.7, 0.3);
+    cloud(380, 118, 0.6, 0.22);
   });
 }
 

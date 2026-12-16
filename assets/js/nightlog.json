@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-12-16",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": null,
+    "plan": [],
+    "result": "live gezet"
+  },
+  {
     "date": "2026-12-15",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
