@@ -42,7 +42,7 @@ export function init() {
   scene.fog = new THREE.Fog(0xe9f3e4, 16, 42);
 
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
-  const lookTarget = new THREE.Vector3(0, 1.5, 0);
+  const lookTarget = new THREE.Vector3(-0.35, 1.5, 0);
 
   /* ------------------------------------------------------------------ */
   /* Lights: warm midday sun + soft canopy/earth bounce                  */
@@ -120,8 +120,8 @@ export function init() {
     return geo;
   }
 
-  const GRASS_COUNT = 680;
-  const FLOWER_COUNT = 64;
+  const GRASS_COUNT = 620;
+  const FLOWER_COUNT = 48;
   const grass = new THREE.InstancedMesh(
     makeGrassTuftGeometry(),
     new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }),
@@ -711,10 +711,17 @@ export function init() {
   ibc.add(label);
 
   // Water surface shimmer: a thin translucent disc on top of the water
-  // (sits exactly on the half-full waterline, not at the tank top)
+  // (sits exactly on the half-full waterline, not at the tank top) with a
+  // faint concentric-ripple texture so the surface reads as liquid (12-16
+  // night round 7).
   const waterTop = new THREE.Mesh(
     new THREE.CircleGeometry(S * 0.43, 24),
-    new THREE.MeshBasicMaterial({ color: 0x9fd9ff, transparent: true, opacity: 0.5 })
+    new THREE.MeshBasicMaterial({
+      color: 0x9fd9ff,
+      map: makeWaterRippleTexture(),
+      transparent: true,
+      opacity: 0.5,
+    })
   );
   waterTop.rotation.x = -Math.PI / 2;
   waterTop.position.set(0, baseY + S * 0.505, 0);
@@ -753,8 +760,8 @@ export function init() {
   const panelMat = new THREE.MeshStandardMaterial({
     map: makePanelTexture(),
     color: 0xffffff,
-    roughness: 0.45,
-    metalness: 0.35,
+    roughness: 0.6,
+    metalness: 0.15,
   });
   const aluMat = new THREE.MeshStandardMaterial({
     color: 0xb9c2c9,
@@ -939,18 +946,52 @@ export function init() {
   /* ------------------------------------------------------------------ */
 
   const stemMat = new THREE.MeshStandardMaterial({ color: 0x5b8c3e, roughness: 0.8 });
-  const leafMatA = new THREE.MeshStandardMaterial({ color: 0x3f8f3f, roughness: 0.85 });
-  const leafMatB = new THREE.MeshStandardMaterial({ color: 0x54a24a, roughness: 0.85 });
-  const soilMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 });
+  const leafMatA = new THREE.MeshStandardMaterial({ color: 0x3f8f3f, roughness: 0.85, side: THREE.DoubleSide });
+  const leafMatB = new THREE.MeshStandardMaterial({ color: 0x54a24a, roughness: 0.85, side: THREE.DoubleSide });
+  const soilMat = new THREE.MeshStandardMaterial({ map: makeSoilTexture(), roughness: 1 });
   const stakeMat = new THREE.MeshStandardMaterial({ color: 0x8a6a3f, roughness: 0.9 });
 
-  const leafGeo = new THREE.SphereGeometry(0.12, 7, 5);
-  leafGeo.scale(1.4, 0.35, 1);
-  // Tomato leaves get their own, more elongated blade (12-15 night round 1):
-  // the shared leafGeo (vines + grapes) stays broad, while the tomato tufts
-  // read as individual pointed leaves instead of a pancake whorl.
-  const tomatoLeafGeo = new THREE.SphereGeometry(0.12, 7, 5);
-  tomatoLeafGeo.scale(1.8, 0.26, 0.85);
+  // Serrated, lobed leaf blades (12-16 night rounds 1+5, architect plan
+  // item 1): real tomato leaflets have saw-tooth edges and shallow lobes,
+  // not smooth ellipses — and the grape/vine leaves were the last stylised
+  // ovals left. One indexed flat fan per blade (~24 tris, cheaper than the
+  // old 70-tri sphere); the DoubleSide leaf materials carry the back face.
+  // Long axis X, blade flat in XZ.
+  function serratedBlade(hl, hw, M, teethFreq, envExp) {
+    const ring = [];
+    for (let i = 0; i <= M; i++) {
+      const u = i / M; // 0 = base end, 1 = tip end
+      const x = -hl + 2 * hl * u;
+      const env = Math.pow(Math.max(0, 1 - (x / hl) * (x / hl)), envExp);
+      const teeth = 0.8 + 0.34 * Math.abs(Math.sin(u * teethFreq + 0.4));
+      const lobe = 1 + 0.16 * Math.cos(u * 3 * Math.PI);
+      ring.push([x, hw * env * teeth * lobe]);
+    }
+    for (let i = M - 1; i >= 1; i--) {
+      const u = i / M;
+      const x = -hl + 2 * hl * u;
+      const env = Math.pow(Math.max(0, 1 - (x / hl) * (x / hl)), envExp);
+      const teeth = 0.8 + 0.34 * Math.abs(Math.sin(u * teethFreq + 2.1));
+      const lobe = 1 + 0.16 * Math.cos(u * 3 * Math.PI);
+      ring.push([x, -hw * env * teeth * lobe * 0.92]);
+    }
+    const R = ring.length;
+    const pos = [0, 0, 0];
+    for (const [x, z] of ring) pos.push(x, 0, z);
+    const idx = [];
+    for (let i = 0; i < R; i++) {
+      const a = 1 + i, b = 1 + ((i + 1) % R);
+      idx.push(0, a, b);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+  // Grape/vine leaves: broad and rounder; tomato leaflets: elongated.
+  const leafGeo = serratedBlade(0.168, 0.12, 10, 5 * Math.PI, 0.5);
+  const tomatoLeafGeo = serratedBlade(0.216, 0.102, 12, 6 * Math.PI, 0.7);
 
   /* Tomatoes in trusses: real 3-D fruits with a green star calyx and a
      short pedicel, ripening by height — red low, orange mid, green up   */
@@ -2179,9 +2220,9 @@ export function init() {
     // inhabited, like someone keeps slipping in and out (last night's note 3)
     doorPivot.rotation.y = DOOR_OPEN + Math.sin(t * 0.35) * 0.05 + Math.sin(t * 0.9 + 1.7) * 0.02;
 
-    // Water shimmer + drip
+    // Water shimmer + drip (the disc opacity breathes once per frame; the
+    // duplicate assignment was removed 12-16 round 7)
     waterMat.emissiveIntensity = 0.15 + Math.sin(t * 1.3) * 0.07;
-    waterTop.material.opacity = 0.35 + Math.sin(t * 2.3) * 0.15;
     for (const d of drops) {
       d.mesh.position.y -= dt * 0.55;
       if (d.mesh.position.y < 0.02) {
@@ -2252,6 +2293,15 @@ function makeCanvasTexture(width, height, draw) {
 function makeSkyTexture() {
   // 12-15 night round 4: wider canvas so soft clouds can live in the sky band;
   // still a pure vertical gradient underneath (deep blue → pale → warm horizon).
+  // 12-16 night: fixed seed for the cloud jitter (mulberry32), so the sky is
+  // reproducible between loads instead of Math.random per load.
+  let seed = 20261216 >>> 0;
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   return makeCanvasTexture(512, 256, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, "#79bdea");
@@ -2268,9 +2318,9 @@ function makeSkyTexture() {
       ctx.translate(cx, cy);
       ctx.scale(1, 0.35);
       for (let i = 0; i < 5; i++) {
-        const ox = (Math.random() - 0.5) * 90 * s;
-        const oy = (Math.random() - 0.5) * 16 * s;
-        const r = (18 + Math.random() * 26) * s;
+        const ox = (rnd() - 0.5) * 90 * s;
+        const oy = (rnd() - 0.5) * 16 * s;
+        const r = (18 + rnd() * 26) * s;
         const rg = ctx.createRadialGradient(ox, oy, 0, ox, oy, r);
         rg.addColorStop(0, `rgba(255,255,255,${a})`);
         rg.addColorStop(1, "rgba(255,255,255,0)");
@@ -2286,6 +2336,75 @@ function makeSkyTexture() {
     cloud(452, 70, 1.2, 0.5);
     cloud(190, 96, 0.7, 0.3);
     cloud(380, 118, 0.6, 0.22);
+  });
+}
+
+function makeWaterRippleTexture() {
+  // Faint concentric ripples + speckle for the tank's water surface disc
+  // (12-16 night round 7). White-based so it only modulates the disc colour.
+  let seed = 777001 >>> 0;
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return makeCanvasTexture(128, 128, (ctx) => {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 128, 128);
+    // Concentric ripples from a slightly off-centre point
+    const cx = 64 + (rnd() - 0.5) * 20, cy = 64 + (rnd() - 0.5) * 20;
+    for (let r = 6; r < 90; r += 7) {
+      ctx.strokeStyle = `rgba(190,225,250,${0.35 + rnd() * 0.2})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // A few bright glints
+    for (let i = 0; i < 14; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${0.25 + rnd() * 0.3})`;
+      ctx.beginPath();
+      ctx.arc(rnd() * 128, rnd() * 128, 1 + rnd() * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+function makeSoilTexture() {
+  // Bed soil (12-16 night round 6): warm dark earth with speckle and clumps,
+  // so the raised beds and the wheelbarrow load read as soil, not a flat
+  // brown slab. Seeded, so it is identical across loads.
+  let seed = 424242 >>> 0;
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return makeCanvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = "#41301f";
+    ctx.fillRect(0, 0, 256, 256);
+    const tones = ["#57422a", "#332415", "#6b5433", "#4a3626", "#2c1f12", "#7a6039"];
+    for (let i = 0; i < 700; i++) {
+      ctx.fillStyle = tones[(rnd() * tones.length) | 0];
+      const r = 0.8 + rnd() * 2.4;
+      ctx.beginPath();
+      ctx.arc(rnd() * 256, rnd() * 256, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // A few soft clumps of lighter/darker soil
+    for (let i = 0; i < 50; i++) {
+      const x = rnd() * 256, y = rnd() * 256, r = 6 + rnd() * 16;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const light = rnd() < 0.5;
+      g.addColorStop(0, light ? "rgba(122,96,57,0.20)" : "rgba(30,20,12,0.22)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   });
 }
 
