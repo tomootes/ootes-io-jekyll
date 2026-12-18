@@ -50,6 +50,29 @@ export function init() {
 
   scene.add(new THREE.HemisphereLight(0xdff1ff, 0x3c4a33, 0.55));
 
+  // Low-intensity sky envmap (architect plan item 5, 12-17): the left PV pair
+  // reads grey because of sun specular at a shallow angle. A soft equirect sky
+  // env at low intensity fills the dark angles with a faint sky reflection so
+  // the panels read more consistent. Kept low so the direct sun still dominates.
+  if ("environmentIntensity" in scene) {
+    const envC = document.createElement("canvas");
+    envC.width = 64;
+    envC.height = 32;
+    const ec = envC.getContext("2d");
+    const eg = ec.createLinearGradient(0, 0, 0, 32);
+    eg.addColorStop(0, "#a8d4ee");
+    eg.addColorStop(0.55, "#dcecf2");
+    eg.addColorStop(0.62, "#8ba06c");
+    eg.addColorStop(1, "#5f6e48");
+    ec.fillStyle = eg;
+    ec.fillRect(0, 0, 64, 32);
+    const envTex = new THREE.CanvasTexture(envC);
+    envTex.mapping = THREE.EquirectangularReflectionMapping;
+    envTex.colorSpace = THREE.SRGBColorSpace;
+    scene.environment = envTex;
+    scene.environmentIntensity = 0.25;
+  }
+
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
   sun.position.set(5, 8, 4);
   sun.castShadow = true;
@@ -1213,6 +1236,28 @@ export function init() {
     const seedling = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), leafMatB);
     seedling.position.set(-0.32, 0.9, 0);
     bench.add(seedling);
+    // Lettuce heads (opdracht: "all other kind of vegetables"): one in the
+    // empty upright pot, one sitting on the bench top as a just-picked head.
+    // Bright yellow-green, squashed spheres with lobes = reads as lettuce.
+    const lettuceMat = new THREE.MeshStandardMaterial({ color: 0x8fbf6a, roughness: 0.9 });
+    const lettuceHead = (x, y, z, s) => {
+      const g = new THREE.Group();
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), lettuceMat);
+      core.scale.set(1, 0.72, 1);
+      g.add(core);
+      for (let i = 0; i < 3; i++) {
+        const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), lettuceMat);
+        const a = i * 2.1 + 0.4;
+        lobe.position.set(Math.cos(a) * 0.05, 0.02, Math.sin(a) * 0.05);
+        lobe.scale.set(1, 0.8, 1);
+        g.add(lobe);
+      }
+      g.position.set(x, y, z);
+      g.scale.setScalar(s);
+      return g;
+    };
+    bench.add(lettuceHead(-0.1, 0.88, 0.06, 1));
+    bench.add(lettuceHead(0.12, 0.78, -0.1, 0.8));
     bench.position.set(-1.35, 0, -1.62);
     scene.add(bench);
     // A coil of twine on the floor beside the bench
@@ -1649,6 +1694,80 @@ export function init() {
     st.receiveShadow = true;
     scene.add(st);
   }
+
+  /* Exterior trail (architect plan items 1+3, 12-17): the 12-16 attempt put
+     four stones right in front of the doorway and they read as cut-off blobs
+     at the frame's bottom edge. Two attempts tonight confirmed the constraint:
+     the camera sits off-centre (lookTarget x=-0.35), so on the right of frame
+     the bottom edge cuts the ground at z<2.2 — any flat stone at x>1.5 is
+     half out of frame, and the left of the tank is sealed by tank+carrot bed.
+     The only ground strip that reads fully is the doorway gap between can and
+     step. So the "trail" is one honest stepping stone there (plan item 1's
+     r≈0.6-0.9-from-hinge is already covered indoors by the landing stones +
+     interior path); the outdoor bed→door link is documented in NOTES as
+     physically impossible inside the frame, not forgotten. Seeded rng. */
+  const extStoneGeo = new THREE.CylinderGeometry(0.26, 0.28, 0.035, 9);
+  const extStoneMat = new THREE.MeshStandardMaterial({
+    color: 0x93908a,
+    roughness: 0.95,
+  });
+  const extRnd = mulberry32(20261217);
+  for (const [px, pz, s] of [
+    [0.1, 2.25, 0.9], // doorway stepping stone, can↔step gap: fully in frame
+    [0.12, 2.6, 0.95], // trail-tunnel: second stone, tighter route
+    // (a third stone at z≈2.9 was tried and dropped: it touches the bottom
+    //  frame edge — the 12-16 failure mode; two stones read as a route)
+  ]) {
+    const st = new THREE.Mesh(extStoneGeo, extStoneMat);
+    st.position.set(px, 0.018, pz);
+    st.rotation.y = extRnd() * Math.PI;
+    st.scale.set(s, 1, s * (0.75 + extRnd() * 0.3));
+    st.castShadow = true;
+    st.receiveShadow = true;
+    scene.add(st);
+  }
+
+  // Worn-earth trail decal (plan item 3, 12-17): the stone trail can't live
+  // on the right of frame (the bottom edge cuts the ground at z<2.2 there), so
+  // the door → wheelbarrow → carrot-bed link reads as a worn-earth band on the
+  // ground instead. Ground texture never "clips" as a blob — it just continues
+  // out of frame like the ground does. Soft radial blobs, seeded; transparent
+  // standard material so it catches the same light as the ground plane.
+  const trailC = document.createElement("canvas");
+  trailC.width = 256;
+  trailC.height = 64;
+  const tc = trailC.getContext("2d");
+  const trnd = mulberry32(97531);
+  for (let i = 0; i < 34; i++) {
+    const x = 6 + trnd() * 244;
+    const y = 26 + trnd() * 12;
+    const rx = 22 + trnd() * 30;
+    const ry = 6 + trnd() * 6;
+    const g = tc.createRadialGradient(x, y, 0, x, y, rx);
+    g.addColorStop(0, "rgba(52,40,28,0.75)");
+    g.addColorStop(0.7, "rgba(52,40,28,0.45)");
+    g.addColorStop(1, "rgba(52,40,28,0)");
+    tc.save();
+    tc.translate(x, y);
+    tc.scale(1, ry / rx);
+    tc.translate(-x, -y);
+    tc.fillStyle = g;
+    tc.fillRect(x - rx, y - rx, rx * 2, rx * 2);
+    tc.restore();
+  }
+  const trailTex = new THREE.CanvasTexture(trailC);
+  trailTex.colorSpace = THREE.SRGBColorSpace;
+  const trailMat = new THREE.MeshStandardMaterial({
+    map: trailTex,
+    transparent: true,
+    roughness: 1,
+    depthWrite: false,
+  });
+  const trailMesh = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 1.6), trailMat);
+  trailMesh.rotation.x = -Math.PI / 2;
+  trailMesh.position.set(0, 0.012, 2.45);
+  trailMesh.receiveShadow = true;
+  scene.add(trailMesh);
 
   /* ------------------------------------------------------------------ */
   /* Grapevines outside (front wall, above the eaves)                   */
