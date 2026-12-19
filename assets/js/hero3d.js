@@ -13,6 +13,12 @@ export function init() {
   if (!canvas || canvas.__hero3dInit) return;
   canvas.__hero3dInit = true;
 
+  // 12-18: full-scene determinism. Every remaining Math.random user (distant
+  // tree row, stones, pollen, ground texture, …) now draws from one seeded
+  // stream, so two page loads render the same scene — nightly screenshots
+  // become comparable and the grape/tomato seeds were the last of the old habit.
+  Math.random = mulberry32(20261218);
+
   const container = canvas.parentElement;
   const reducedMotion =
     typeof window.matchMedia === "function" &&
@@ -112,15 +118,18 @@ export function init() {
   /* ------------------------------------------------------------------ */
 
   function makeGrassTuftGeometry() {
+    // 12-18: seeded like everything else (clouds 12-16, grapes 12-11) — the
+    // last Math.random user left; the lawn now looks identical on every load.
+    const rnd = mulberry32(20261201);
     const blades = [];
     for (let i = 0; i < 6; i++) {
-      const h = 0.13 + Math.random() * 0.09;
-      const g = new THREE.ConeGeometry(0.016 + Math.random() * 0.01, h, 3);
+      const h = 0.13 + rnd() * 0.09;
+      const g = new THREE.ConeGeometry(0.016 + rnd() * 0.01, h, 3);
       g.translate(0, h / 2, 0); // base at origin so tilts pivot from the ground
       g.applyMatrix4(
         new THREE.Matrix4()
-          .makeRotationZ((Math.random() - 0.5) * 0.55)
-          .multiply(new THREE.Matrix4().makeRotationY(i * 1.05 + Math.random() * 0.5))
+          .makeRotationZ((rnd() - 0.5) * 0.55)
+          .multiply(new THREE.Matrix4().makeRotationY(i * 1.05 + rnd() * 0.5))
       );
       g.scale(1, 1, 0.45); // flatten each blade
       blades.push(g);
@@ -169,10 +178,14 @@ export function init() {
     let placed = 0;
     let flowersPlaced = 0;
     let guard = 0;
+    const rnd = mulberry32(20261202);
     while (placed < GRASS_COUNT && guard++ < GRASS_COUNT * 12) {
-      // Ring around the greenhouse: dense up close, sparse far out (biased)
-      const r = 3.4 + Math.pow(Math.random(), 1.6) * 7.5;
-      const a = Math.random() * Math.PI * 2;
+      // Ring around the greenhouse: dense up close, sparse far out (biased).
+      // 12-18: bias widened (7.5 → 10.5) — the old ring stopped at r≈11 and
+      // left the mid-ground between lawn and tree row as bare olive bands at
+      // the left/right of frame; same count, spread wider.
+      const r = 3.4 + Math.pow(rnd(), 1.6) * 10.5;
+      const a = rnd() * Math.PI * 2;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r * 0.8;
       // Keep the greenhouse footprint + margin clear: the inside is an enclosed
@@ -190,25 +203,25 @@ export function init() {
       const cFeather = feather(-2.3, 2.4, 1.05, 1.05);
       const tFeather = feather(-1.1, 2.75, 1.05, 0.95);
       const maxFeather = Math.max(wFeather, cFeather, tFeather);
-      if (maxFeather > 0 && Math.random() < maxFeather) continue;
-      const s = 0.65 + Math.random() * 1.0;
+      if (maxFeather > 0 && rnd() < maxFeather) continue;
+      const s = 0.65 + rnd() * 1.0;
       pos.set(x, 0, z);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * Math.PI);
       scl.setScalar(s);
       m.compose(pos, q, scl);
       grass.setMatrixAt(placed, m);
       // Natural green spread, some slightly yellowed
-      col.setHSL(0.22 + Math.random() * 0.09, 0.42 + Math.random() * 0.25, 0.24 + Math.random() * 0.15);
+      col.setHSL(0.22 + rnd() * 0.09, 0.42 + rnd() * 0.25, 0.24 + rnd() * 0.15);
       grass.setColorAt(placed, col);
       placed++;
       // A meadow flower now and then, in the same cleared spot (round 3)
-      if (flowersPlaced < FLOWER_COUNT && Math.random() < 0.12) {
-        pos.set(x, 0.1 + Math.random() * 0.09, z);
-        scl.setScalar(0.8 + Math.random() * 0.8);
+      if (flowersPlaced < FLOWER_COUNT && rnd() < 0.12) {
+        pos.set(x, 0.1 + rnd() * 0.09, z);
+        scl.setScalar(0.8 + rnd() * 0.8);
         q.identity();
         m.compose(pos, q, scl);
         flowers.setMatrixAt(flowersPlaced, m);
-        const hue = [0.14, 0.14, 0.75, 0.95, 0.0][Math.floor(Math.random() * 5)];
+        const hue = [0.14, 0.14, 0.75, 0.95, 0.0][Math.floor(rnd() * 5)];
         const isWhite = hue === 0.0;
         col.setHSL(hue, isWhite ? 0 : 0.65, isWhite ? 0.92 : 0.6);
         flowers.setColorAt(flowersPlaced, col);
@@ -1744,8 +1757,10 @@ export function init() {
     const rx = 22 + trnd() * 30;
     const ry = 6 + trnd() * 6;
     const g = tc.createRadialGradient(x, y, 0, x, y, rx);
-    g.addColorStop(0, "rgba(52,40,28,0.75)");
-    g.addColorStop(0.7, "rgba(52,40,28,0.45)");
+    // 12-18 (plan 4): stronger core alpha so the band also reads on the
+    // far-away mobile framing (camera pulls back to ~19 on narrow screens).
+    g.addColorStop(0, "rgba(52,40,28,0.95)");
+    g.addColorStop(0.7, "rgba(52,40,28,0.6)");
     g.addColorStop(1, "rgba(52,40,28,0)");
     tc.save();
     tc.translate(x, y);
@@ -2004,6 +2019,11 @@ export function init() {
     const widthNeeded = 7.8 / (2 * Math.tan(halfFov) * camera.aspect);
     baseDistance = Math.max(6.5, widthNeeded);
     camera.updateProjectionMatrix();
+    // 12-18 (plan 4): on narrow screens the ground strip in front of the
+    // house is seen at such a glancing angle that the worn-earth decal
+    // collapses to a few pixels; widen it there so the trail stays readable.
+    const s = w < 500 ? 1.9 : 1;
+    trailMesh.scale.set(s, s, 1);
     if (reducedMotion || !visible) renderer.render(scene, camera);
   }
 
@@ -2129,6 +2149,18 @@ export function init() {
       .hero-nightlog .nl-panel ul { margin: 0; padding-left: 1.2rem; }
       .hero-nightlog .nl-panel li { margin: .25rem 0; font-size: .9rem; }
       .hero-nightlog .nl-empty { opacity: .6; font-size: .9rem; }
+      /* 12-18 (architect plan 1+3): the hero used to be 60rem tall, so the
+         calendar lived two viewports below the fold and never showed up in the
+         check screenshots. Make the hero a banner instead: hero + calendar-row
+         + first tab panel fit the first 800px (desktop) / 844px (mobile). */
+      .hero-3d { height: 30rem; }
+      @media (max-width: 480px) { .hero-3d { height: 44vh; } }
+      .hero-nightlog { padding: .9rem 1rem 1.6rem; }
+      .hero-nightlog h2 { font-size: 1.15rem; margin-bottom: .15rem; }
+      .hero-nightlog .nl-sched { margin-bottom: .6rem; }
+      .hero-nightlog .nl-cal { margin-bottom: .7rem; }
+      .hero-nightlog .nl-day { font-size: .72rem; padding: .22rem .45rem; }
+      .hero-nightlog .nl-tab { font-size: .78rem; padding: .2rem .5rem; }
     `;
     document.head.appendChild(style);
 
@@ -2299,7 +2331,11 @@ export function init() {
         })
         .catch(() => { /* embedded fallback stays */ });
 
-      fig.after(wrap);
+      // 12-18: keep the calendar in the first viewport by putting it between
+      // the canvas and the prompt blockquote (figcaption), not after the whole
+      // figure (the blockquote is tall and used to push the calendar away).
+      const cap = fig.querySelector("figcaption");
+      if (cap) fig.insertBefore(wrap, cap); else fig.after(wrap);
     }
   }
 
