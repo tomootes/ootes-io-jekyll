@@ -80,7 +80,7 @@ export function init() {
   }
 
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
-  sun.position.set(5, 8, 4);
+  sun.position.set(5, 8, 4); // 12-19 A/B: (4,8,6) getest voor het linker PV-paar, geen effect — terug naar basis
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.left = -8;
@@ -152,8 +152,8 @@ export function init() {
     return geo;
   }
 
-  const GRASS_COUNT = 620;
-  const FLOWER_COUNT = 48;
+  const GRASS_COUNT = 680;
+  const FLOWER_COUNT = 60;
   const grass = new THREE.InstancedMesh(
     makeGrassTuftGeometry(),
     new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }),
@@ -202,7 +202,9 @@ export function init() {
       const wFeather = feather(1.9, 2.8, 1.2, 1.0);
       const cFeather = feather(-2.3, 2.4, 1.05, 1.05);
       const tFeather = feather(-1.1, 2.75, 1.05, 0.95);
-      const maxFeather = Math.max(wFeather, cFeather, tFeather);
+      // Rain barrel at the downpipe corner (12-19) — no grass through it.
+      const bFeather = feather(3.38, 2.45, 0.62, 0.62);
+      const maxFeather = Math.max(wFeather, cFeather, tFeather, bFeather);
       if (maxFeather > 0 && rnd() < maxFeather) continue;
       const s = 0.65 + rnd() * 1.0;
       pos.set(x, 0, z);
@@ -238,6 +240,112 @@ export function init() {
   grass.castShadow = true;
   grass.receiveShadow = true;
   scene.add(grass, flowers);
+
+  /* ------------------------------------------------------------------ */
+  /* Mid-ground shrub beds (12-19 night): the band between the lawn ring   */
+  /* and the treeline read as empty bare ground at the left/right of       */
+  /* frame. A few deliberate clusters of low squashed-sphere bushes give   */
+  /* the solarpunk garden a tended, structured middle distance. One draw   */
+  /* call, no shadows (same budget rule as the treeline).                  */
+  /* ------------------------------------------------------------------ */
+  {
+    const bushGeo = new THREE.SphereGeometry(0.5, 8, 6);
+    bushGeo.scale(1, 0.72, 1);
+    const bushMat = new THREE.MeshStandardMaterial({ roughness: 1 });
+    // Cluster centres, hand-placed so the beds sit in the middle distance,
+    // never on the glasshouse footprint, never in the door strip.
+    const CLUSTERS = [
+      [-6.5, 4.5], [6.8, 4.2], [-4.6, -4.6], [5.6, -3.8],
+      [-9.5, 0.5], [9.8, -0.6], [0.5, 7.5], [-3.5, 9.5],
+    ];
+    const PER = 7;
+    const bushes = new THREE.InstancedMesh(bushGeo, bushMat, CLUSTERS.length * PER);
+    {
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const pos = new THREE.Vector3();
+      const scl = new THREE.Vector3();
+      const col = new THREE.Color();
+      const rnd = mulberry32(20261219);
+      let i = 0;
+      for (const [cx, cz] of CLUSTERS) {
+        for (let k = 0; k < PER; k++) {
+          const x = cx + (rnd() - 0.5) * 2.4;
+          const z = cz + (rnd() - 0.5) * 2.0;
+          pos.set(x, 0, z);
+          q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * Math.PI);
+          const s = 0.8 + rnd() * 0.9;
+          scl.set(s, s * (0.75 + rnd() * 0.5), s);
+          m.compose(pos, q, scl);
+          bushes.setMatrixAt(i, m);
+          col.setHSL(0.26 + rnd() * 0.07, 0.35 + rnd() * 0.2, 0.13 + rnd() * 0.1);
+          bushes.setColorAt(i, col);
+          i++;
+        }
+      }
+      bushes.instanceMatrix.needsUpdate = true;
+      if (bushes.instanceColor) bushes.instanceColor.needsUpdate = true;
+    }
+    scene.add(bushes);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Tall flower stems (12-19): the meadow flowers are ground-hugging      */
+  /* dots; a few dozen cosmos-like stems give the lawn vertical accent     */
+  /* and read as a tended solarpunk flower garden. Two instanced meshes,   */
+  /* no shadows, same ring + exclusion/feather rules as the grass.          */
+  /* ------------------------------------------------------------------ */
+  {
+    const stemGeo = new THREE.CylinderGeometry(0.006, 0.011, 0.5, 4);
+    stemGeo.translate(0, 0.25, 0);
+    const headGeo = new THREE.IcosahedronGeometry(0.05, 0);
+    headGeo.translate(0, 0.53, 0);
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x6f9c38, roughness: 0.9 });
+    const headMat = new THREE.MeshStandardMaterial({ roughness: 0.55 });
+    const STEMS = 42;
+    const stems = new THREE.InstancedMesh(stemGeo, stemMat, STEMS);
+    const heads = new THREE.InstancedMesh(headGeo, headMat, STEMS);
+    {
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const pos = new THREE.Vector3();
+      const scl = new THREE.Vector3();
+      const col = new THREE.Color();
+      const rnd = mulberry32(20261222);
+      let placed = 0;
+      let guard = 0;
+      const feather = (ex, ez, rx, rz) => {
+        const d = ((pos.x - ex) / rx) ** 2 + ((pos.z - ez) / rz) ** 2;
+        return d < 1 ? 1 - d : 0;
+      };
+      while (placed < STEMS && guard++ < STEMS * 12) {
+        const r = 3.4 + Math.pow(rnd(), 1.6) * 10.5;
+        const a = rnd() * Math.PI * 2;
+        pos.set(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8);
+        if (Math.abs(pos.x) < 3.7 && Math.abs(pos.z) < 2.9) continue;
+        const mf = Math.max(feather(1.9, 2.8, 1.2, 1.0), feather(-2.3, 2.4, 1.05, 1.05),
+          feather(-1.1, 2.75, 1.05, 0.95), feather(3.38, 2.45, 0.62, 0.62));
+        if (mf > 0 && rnd() < mf) continue;
+        const s = 0.7 + rnd() * 0.7;
+        pos.y = 0;
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * Math.PI);
+        scl.set(s, s * (0.8 + rnd() * 0.6), s);
+        m.compose(pos, q, scl);
+        stems.setMatrixAt(placed, m);
+        heads.setMatrixAt(placed, m);
+        const hue = [0.14, 0.14, 0.95, 0.08, 0.0][Math.floor(rnd() * 5)];
+        col.setHSL(hue, hue === 0.0 ? 0 : 0.6, hue === 0.0 ? 0.92 : 0.62);
+        heads.setColorAt(placed, col);
+        placed++;
+      }
+      stems.count = placed;
+      heads.count = placed;
+      stems.instanceMatrix.needsUpdate = true;
+      heads.instanceMatrix.needsUpdate = true;
+      if (heads.instanceColor) heads.instanceColor.needsUpdate = true;
+    }
+    scene.add(stems, heads);
+  }
 
   /* ------------------------------------------------------------------ */
   /* Distant treeline (12-15 night round 2): the horizon was a flat olive  */
@@ -545,6 +653,43 @@ export function init() {
     elbow.rotation.x = Math.PI / 2;
     elbow.position.set(dpX, EAVE - 0.13, hd - 0.02);
     greenhouse.add(elbow);
+  }
+
+  // Rain barrel at the downpipe corner (12-19): roof → gutter → downpipe →
+  // barrel closes the rainwater loop the way a thoughtfully-built garden
+  // would run it. Wooden stave body (cylinder + two metal hoops) with a
+  // water disc on top so the harvested level reads. Sits on the grass just
+  // outside the front-right corner, clear of the door strip and frame edge.
+  {
+    const barrel = new THREE.Group();
+    // Local materials: woodMat/gripMat are declared further down (barrow block),
+    // so the barrel carries its own copies.
+    const barrelWoodMat = new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.85 });
+    const barrelHoopMat = new THREE.MeshStandardMaterial({ color: 0x39424c, metalness: 0.6, roughness: 0.6 });
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.3, 0.32, 0.62, 14, 1, true),
+      barrelWoodMat
+    );
+    body.position.y = 0.31;
+    body.castShadow = true;
+    barrel.add(body);
+    for (const hy of [0.16, 0.46]) {
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.315, 0.016, 6, 18), barrelHoopMat);
+      hoop.rotation.x = Math.PI / 2;
+      hoop.position.y = hy;
+      barrel.add(hoop);
+    }
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x1f5c8f,
+      roughness: 0.15,
+      metalness: 0.1,
+    });
+    const water = new THREE.Mesh(new THREE.CircleGeometry(0.29, 14), waterMat);
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = 0.56;
+    barrel.add(water);
+    barrel.position.set(3.38, 0, 2.45);
+    scene.add(barrel);
   }
 
   // Gable glass: the triangular field above each eave is paneled too, so the
@@ -1306,6 +1451,28 @@ export function init() {
     scene.add(drip);
   }
 
+  // Cabbage/lettuce heads at the bed edges (12-19, opdracht: "all other kind
+  // of vegetables ... growing inside"): the beds grew tomatoes only; a tended
+  // bed also carries a couple of heads at its corners. Pale yellow-green,
+  // squashed spheres, seeded sizes, resting on the soil top.
+  {
+    const cabbageMatA = new THREE.MeshStandardMaterial({ color: 0xa9c46f, roughness: 0.8, flatShading: true });
+    const cabbageMatB = new THREE.MeshStandardMaterial({ color: 0x8fb45e, roughness: 0.8, flatShading: true });
+    const rnd = mulberry32(20261221);
+    for (const [bx, bz] of [[0.6, -1.2], [2.25, -1.15], [2.0, 0.85], [0.6, 0.85]]) {
+      for (const [ox, oz] of [[0.33, 0.33], [-0.33, -0.33]]) {
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.09 + rnd() * 0.05, 8, 6),
+          rnd() < 0.5 ? cabbageMatA : cabbageMatB
+        );
+        head.scale.set(1, 0.78, 1);
+        head.position.set(bx + ox, BED_SOIL_TOP + 0.055, bz + oz);
+        head.castShadow = true;
+        scene.add(head);
+      }
+    }
+  }
+
   /* ------------------------------------------------------------------ */
   /* "Just been working here": wheelbarrow, carrot bed, watering can     */
   /* ------------------------------------------------------------------ */
@@ -1450,6 +1617,39 @@ export function init() {
   barrow.rotation.y = -2.45; // parked at an angle, as if just left mid-work
   barrow.scale.setScalar(0.72); // hand-cart sized; keeps the long handles in frame (was 0.8, nose clipped at the bottom edge)
   scene.add(barrow);
+
+  // Three pulled carrots set down on the grass beside the barrow (12-19):
+  // the tray holds five; these three are mid-work, lying where someone
+  // dropped them. Seeded, on the ground, right of the barrow — kept clear
+  // of the door strip and the frame's bottom-right cut zone (z <= 2.62).
+  {
+    const rnd = mulberry32(20261220);
+    const lying = [
+      [2.02, 2.32, -2.2],
+      [2.3, 2.48, -2.6],
+      [2.06, 2.62, -2.0],
+    ];
+    for (const [x, z, ry] of lying) {
+      const c = new THREE.Group();
+      const root = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.26, 8), carrotBodyMat);
+      root.rotation.z = Math.PI / 2; // lying on its side
+      root.castShadow = true;
+      const tuft = new THREE.Group();
+      for (let k = 0; k < 3; k++) {
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.13, 4), carrotTopMat);
+        blade.geometry.translate(0, 0.065, 0);
+        blade.rotation.x = (rnd() - 0.5) * 0.8;
+        blade.rotation.y = k * 1.1 + rnd() * 0.5;
+        tuft.add(blade);
+      }
+      tuft.position.x = 0.14; // at the thick end
+      tuft.rotation.z = -Math.PI / 2 + (rnd() - 0.5) * 0.4; // tuft lies down, not up
+      c.add(root, tuft);
+      c.rotation.y = ry;
+      c.position.set(x, 0.035, z);
+      scene.add(c);
+    }
+  }
 
   // Carrot bed: a small raised planter laid out in tidy rows, left of the door
   const carrotBed = new THREE.Group();
@@ -2568,15 +2768,18 @@ function makeGroundTexture() {
   const tex = makeCanvasTexture(512, 512, (ctx) => {
     ctx.fillStyle = "#6f6a4f";
     ctx.fillRect(0, 0, 512, 512);
-    // Large soft blotches of grass vs bare earth
-    for (let i = 0; i < 260; i++) {
+    // Large soft blotches of grass vs bare earth.
+    // 12-19: alpha + contrast bumped so the patchwork reads at desktop
+    // distance (before: the ground was one flat chocolate colour). Blobs
+    // stay small enough that the 9x9 repeat doesn't tile visibly.
+    for (let i = 0; i < 300; i++) {
       const x = Math.random() * 512;
       const y = Math.random() * 512;
       const r = 12 + Math.random() * 44;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
       const grassy = Math.random() < 0.5;
-      const base = grassy ? "105,118,62" : "122,108,72";
-      const a = 0.10 + Math.random() * 0.14;
+      const base = grassy ? "96,116,58" : "128,108,70";
+      const a = 0.14 + Math.random() * 0.16;
       g.addColorStop(0, `rgba(${base},${a})`);
       g.addColorStop(1, `rgba(${base},0)`);
       ctx.fillStyle = g;
