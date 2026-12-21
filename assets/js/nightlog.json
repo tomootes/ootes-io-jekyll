@@ -1,5 +1,21 @@
 [
   {
+    "date": "2026-12-21",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [
+      "**Gable-glazering tint checken** (12-15 prioriteit 4, 5 nachten open): huidige opacity 0.28 is subtiel. Als de gables op screenshot nog \"leeg\" lezen (open frame), verhoog naar 0.35 alleen voor de kruinglazen (gableGlassMat clone). Verifieer: gables lezen als afgesloten glas, niet als open frame.",
+      "**FPS guard verifiëren** (baseline 5.9): als 1-4 fps onder 5 duwt → gras 620→560 of bloemen 60→50 instanties. Check: fps ≥5 na elke verandering, anders terugschroeven."
+    ],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 3,
+    "plan": [
+      "**Gable-glazering tint checken** (12-15 prioriteit 4, 5 nachten open): huidige opacity 0.28 is subtiel. Als de gables op screenshot nog \"leeg\" lezen (open frame), verhoog naar 0.35 alleen voor de kruinglazen (gableGlassMat clone). Verifieer: gables lezen als afgesloten glas, niet als open frame.",
+      "**FPS guard verifiëren** (baseline 5.9): als 1-4 fps onder 5 duwt → gras 620→560 of bloemen 60→50 instanties. Check: fps ≥5 na elke verandering, anders terugschroeven."
+    ],
+    "result": "live gezet"
+  },
+  {
     "date": "2026-12-20",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",

@@ -1868,6 +1868,15 @@ export function init() {
      a walker: over the doorstep, through the open doorway. */
   const stoneGeo = new THREE.CylinderGeometry(0.2, 0.21, 0.04, 9);
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d8a80, roughness: 0.9 });
+  // Per-stone colour jitter (night 2026-12-20): real stepping stones are never
+  // one uniform grey. Tiny HSL jitter per stone; seeded own rng so the global
+  // Math.random stream (ground/trees/clouds) stays untouched.
+  const stoneJit = mulberry32(20261221);
+  const jitterStoneMat = (base) => {
+    const m = base.clone();
+    m.color.offsetHSL((stoneJit() - 0.5) * 0.02, (stoneJit() - 0.5) * 0.08, (stoneJit() - 0.5) * 0.08);
+    return m;
+  };
   const pathPts = [
     [1.05, 1.85],
     [0.55, 1.6],
@@ -1879,10 +1888,31 @@ export function init() {
     [-0.3, -0.32],
   ];
   for (const [px, pz] of pathPts) {
-    const st = new THREE.Mesh(stoneGeo, stoneMat);
+    const st = new THREE.Mesh(stoneGeo, jitterStoneMat(stoneMat));
     st.position.set(px, 0.02, pz); // flat on the packed-earth floor
     st.rotation.y = Math.random() * Math.PI;
     st.scale.set(0.85 + Math.random() * 0.3, 1, 0.7 + Math.random() * 0.3);
+    st.castShadow = true;
+    st.receiveShadow = true;
+    scene.add(st);
+  }
+  // Densifying stones (night 2026-12-20, architect plan item 1): the 8-stone
+  // arch read as loose blobs at mid distance; these close the gaps so
+  // door→aisle→back row reads as one deliberate stepping-stone route. Own
+  // seeded rng so the global Math.random stream (ground/trees/clouds) is not
+  // perturbed. All sit on the free centre-aisle strip, >0.2 m clear of every
+  // bed footprint (front-left bed x 0.195..1.005, z 0.445..1.255).
+  const densRnd = mulberry32(20261220);
+  for (const [px, pz] of [
+    [0.25, 1.5], // door→aisle, on the open strip in front of the left bed
+    [-0.25, 1.25],
+    [-0.54, 0.57],
+    [-0.4, -0.12],
+  ]) {
+    const st = new THREE.Mesh(stoneGeo, jitterStoneMat(stoneMat));
+    st.position.set(px, 0.02, pz);
+    st.rotation.y = densRnd() * Math.PI;
+    st.scale.set(0.7 + densRnd() * 0.25, 1, 0.6 + densRnd() * 0.25);
     st.castShadow = true;
     st.receiveShadow = true;
     scene.add(st);
@@ -1899,7 +1929,7 @@ export function init() {
     [1.35, 1.5, 0.4],
     [0.85, 1.62, 1.1],
   ]) {
-    const st = new THREE.Mesh(bigStoneGeo, stoneMat);
+    const st = new THREE.Mesh(bigStoneGeo, jitterStoneMat(stoneMat));
     st.position.set(px, 0.025, pz);
     st.rotation.y = ry;
     st.scale.set(1, 1, 0.85);
@@ -1931,7 +1961,7 @@ export function init() {
     // (a third stone at z≈2.9 was tried and dropped: it touches the bottom
     //  frame edge — the 12-16 failure mode; two stones read as a route)
   ]) {
-    const st = new THREE.Mesh(extStoneGeo, extStoneMat);
+    const st = new THREE.Mesh(extStoneGeo, jitterStoneMat(extStoneMat));
     st.position.set(px, 0.018, pz);
     st.rotation.y = extRnd() * Math.PI;
     st.scale.set(s, 1, s * (0.75 + extRnd() * 0.3));
