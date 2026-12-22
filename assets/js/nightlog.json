@@ -1,5 +1,21 @@
 [
   {
+    "date": "2026-12-22",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [
+      "**Kleine levendigheidstweaks** (één ronde, geen risico):",
+      "**FPS-guard verifiëren**: meet baseline na elke wijziging. Als fps <5 → gras terug 620 of bloemen terug 60. Baseline is 5.9–6.0; 04:00-gate logt de waarde."
+    ],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 4,
+    "plan": [
+      "**Kleine levendigheidstweaks** (één ronde, geen risico):",
+      "**FPS-guard verifiëren**: meet baseline na elke wijziging. Als fps <5 → gras terug 620 of bloemen terug 60. Baseline is 5.9–6.0; 04:00-gate logt de waarde."
+    ],
+    "result": "live gezet"
+  },
+  {
     "date": "2026-12-21",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",

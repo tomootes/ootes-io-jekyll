@@ -152,8 +152,8 @@ export function init() {
     return geo;
   }
 
-  const GRASS_COUNT = 680;
-  const FLOWER_COUNT = 60;
+  const GRASS_COUNT = 720;
+  const FLOWER_COUNT = 64;
   const grass = new THREE.InstancedMesh(
     makeGrassTuftGeometry(),
     new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }),
@@ -216,10 +216,12 @@ export function init() {
       col.setHSL(0.22 + rnd() * 0.09, 0.42 + rnd() * 0.25, 0.24 + rnd() * 0.15);
       grass.setColorAt(placed, col);
       placed++;
-      // A meadow flower now and then, in the same cleared spot (round 3)
+      // A meadow flower now and then, in the same cleared spot (round 3).
+      // 12-21: size up a notch (0.8→1.1 base) — the blooms read as tiny dots
+      // at desktop distance; slightly larger keeps them legible as a meadow.
       if (flowersPlaced < FLOWER_COUNT && rnd() < 0.12) {
         pos.set(x, 0.1 + rnd() * 0.09, z);
-        scl.setScalar(0.8 + rnd() * 0.8);
+        scl.setScalar(1.1 + rnd() * 1.0);
         q.identity();
         m.compose(pos, q, scl);
         flowers.setMatrixAt(flowersPlaced, m);
@@ -941,7 +943,7 @@ export function init() {
   const panelMat = new THREE.MeshStandardMaterial({
     map: makePanelTexture(),
     color: 0xffffff,
-    roughness: 0.6,
+    roughness: 0.6, // 12-21: 0.75 getest (plan 3) → nihil (Δ≈0.5/255), terug naar 0.6
     metalness: 0.15,
   });
   const aluMat = new THREE.MeshStandardMaterial({
@@ -2014,6 +2016,32 @@ export function init() {
   trailMesh.receiveShadow = true;
   scene.add(trailMesh);
 
+  // Diagonal left spur (architect plan 1, 12-21, round 6): the wall-parallel
+  // strip collapses to a few px (view-parallel); this one crosses the view —
+  // from the front-left corner out to the left of frame, like the route someone
+  // took to the garden. Same worn-earth texture, rotated flat + yawed.
+  const leftSpur = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.4), trailMat);
+  leftSpur.rotation.order = "YXZ";
+  leftSpur.rotation.y = -2.42;
+  leftSpur.rotation.x = -Math.PI / 2;
+  leftSpur.position.set(-5.03, 0.012, 3.57);
+  leftSpur.receiveShadow = true;
+  scene.add(leftSpur);
+
+  // Three stepping stones along the left spur (round 7): break the straight
+  // worn band into a route, same trick as the doorway stones. Seeded; the left
+  // ground is never cut by the bottom frame edge (only the right is), so these
+  // are safe where the 12-16 right-side stones failed.
+  for (let i = 0; i < 3; i++) {
+    const st = new THREE.Mesh(extStoneGeo, jitterStoneMat(extStoneMat));
+    st.position.set(-4.3 - i * 0.7, 0.018, 2.85 + i * 0.6);
+    st.rotation.y = extRnd() * Math.PI;
+    st.scale.set(0.8, 1, 0.8 * (0.75 + extRnd() * 0.3));
+    st.castShadow = true;
+    st.receiveShadow = true;
+    scene.add(st);
+  }
+
   /* ------------------------------------------------------------------ */
   /* Grapevines outside (front wall, above the eaves)                   */
   /* ------------------------------------------------------------------ */
@@ -2254,6 +2282,7 @@ export function init() {
     // collapses to a few pixels; widen it there so the trail stays readable.
     const s = w < 500 ? 1.9 : 1;
     trailMesh.scale.set(s, s, 1);
+    leftSpur.scale.set(s, s, 1);
     if (reducedMotion || !visible) renderer.render(scene, camera);
   }
 
