@@ -153,7 +153,7 @@ export function init() {
   }
 
   const GRASS_COUNT = 720;
-  const FLOWER_COUNT = 64;
+  const FLOWER_COUNT = 70;
   const grass = new THREE.InstancedMesh(
     makeGrassTuftGeometry(),
     new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }),
@@ -360,7 +360,8 @@ export function init() {
     const moundGeo = new THREE.SphereGeometry(1, 10, 8);
     moundGeo.scale(1, 0.5, 1); // squashed dome
     const treeMat = new THREE.MeshStandardMaterial({ roughness: 1 });
-    const MOUND_COUNT = 64;
+    const MOUND_COUNT = 82;
+    const MID_COUNT = 18; // 12-22 round 5: mid-distance shrub band, see below
     const mounds = new THREE.InstancedMesh(moundGeo, treeMat, MOUND_COUNT);
     const cypGeo = new THREE.ConeGeometry(0.55, 2.8, 7);
     cypGeo.translate(0, 1.4, 0);
@@ -374,14 +375,32 @@ export function init() {
       const col = new THREE.Color();
       let placed = 0;
       for (let i = 0; i < MOUND_COUNT; i++) {
-        const a = (i / MOUND_COUNT) * Math.PI * 2 + Math.random() * 0.09;
-        const r = 24 + Math.random() * 9;
+        // 12-22 round 5: the band r 12-20 (between lawn ring and horizon
+        // treeline) was a wide flat brown expanse. MID_COUNT of the same
+        // instanced mounds go mid-distance as small shrubs — but never in the
+        // +z view corridor (camera side), or they would blob in front of the
+        // greenhouse. Same draw call, ~negligible fps cost.
+        const horizon = i < MOUND_COUNT - MID_COUNT;
+        const a = horizon
+          ? ((i) / (MOUND_COUNT - MID_COUNT)) * Math.PI * 2 + Math.random() * 0.09
+          : Math.PI / 2 + 0.75 +
+            ((i - (MOUND_COUNT - MID_COUNT)) / MID_COUNT) * (Math.PI * 2 - 1.5) +
+            Math.random() * 0.08;
+        const r = horizon ? 24 + Math.random() * 9 : 12 + Math.random() * 8;
         pos.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-        scl.set(2 + Math.random() * 3.5, 0.7 + Math.random() * 1.1, 1.6 + Math.random() * 2.4);
+        scl.set(
+          horizon ? 2 + Math.random() * 3.5 : 0.9 + Math.random() * 1.4,
+          horizon ? 0.7 + Math.random() * 1.1 : 0.45 + Math.random() * 0.5,
+          horizon ? 1.6 + Math.random() * 2.4 : 0.8 + Math.random() * 1.2
+        );
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI);
         m.compose(pos, q, scl);
         mounds.setMatrixAt(i, m);
-        col.setHSL(0.25 + Math.random() * 0.08, 0.35 + Math.random() * 0.2, 0.16 + Math.random() * 0.1);
+        col.setHSL(
+          0.25 + Math.random() * 0.08,
+          0.35 + Math.random() * 0.2,
+          horizon ? 0.16 + Math.random() * 0.1 : 0.19 + Math.random() * 0.08
+        );
         mounds.setColorAt(i, col);
         placed++;
       }
@@ -396,7 +415,7 @@ export function init() {
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI);
         m.compose(pos, q, scl);
         cyps.setMatrixAt(i, m);
-        col.setHSL(0.27 + Math.random() * 0.06, 0.3, 0.1 + Math.random() * 0.06);
+        col.setHSL(0.27 + Math.random() * 0.06, 0.3, 0.08 + Math.random() * 0.05);
         cyps.setColorAt(i, col);
       }
       mounds.instanceMatrix.needsUpdate = true;
@@ -1952,14 +1971,18 @@ export function init() {
      interior path); the outdoor bed→door link is documented in NOTES as
      physically impossible inside the frame, not forgotten. Seeded rng. */
   const extStoneGeo = new THREE.CylinderGeometry(0.26, 0.28, 0.035, 9);
+  // 12-22 (plan 2): lichter grijs so the stepping stones read as a route at
+  // desktop distance, not as faint patches on the earth (architect: "lichter
+  // grijs, grotere diameter").
   const extStoneMat = new THREE.MeshStandardMaterial({
-    color: 0x93908a,
+    color: 0xb3aea3,
     roughness: 0.95,
   });
   const extRnd = mulberry32(20261217);
   for (const [px, pz, s] of [
-    [0.1, 2.25, 0.9], // doorway stepping stone, can↔step gap: fully in frame
-    [0.12, 2.6, 0.95], // trail-tunnel: second stone, tighter route
+    [0.1, 2.25, 1.05], // doorway stepping stone, can↔step gap: fully in frame
+    [0.12, 2.6, 1.1], // trail-tunnel: second stone, tighter route
+    [-3.45, 2.62, 1.0], // 12-22 round 3: connector front-band↔left-diagonal
     // (a third stone at z≈2.9 was tried and dropped: it touches the bottom
     //  frame edge — the 12-16 failure mode; two stones read as a route)
   ]) {
@@ -1991,8 +2014,10 @@ export function init() {
     const g = tc.createRadialGradient(x, y, 0, x, y, rx);
     // 12-18 (plan 4): stronger core alpha so the band also reads on the
     // far-away mobile framing (camera pulls back to ~19 on narrow screens).
-    g.addColorStop(0, "rgba(52,40,28,0.95)");
-    g.addColorStop(0.7, "rgba(52,40,28,0.6)");
+    // 12-22 (plan 2): core harder + darker so the worn band keeps contrast
+    // against the #6f6a4f earth at a glance (architect: Δ≈3/255 was unreadable).
+    g.addColorStop(0, "rgba(44,33,21,1)");
+    g.addColorStop(0.7, "rgba(52,40,28,0.75)");
     g.addColorStop(1, "rgba(52,40,28,0)");
     tc.save();
     tc.translate(x, y);
@@ -2750,6 +2775,11 @@ function makeSkyTexture() {
     cloud(452, 70, 1.2, 0.5);
     cloud(190, 96, 0.7, 0.3);
     cloud(380, 118, 0.6, 0.22);
+    // 12-22 round 2: the desktop sky read as an empty gradient; three more
+    // soft clusters give the horizon band some composition without new draw calls.
+    cloud(30, 96, 0.8, 0.3);
+    cloud(245, 118, 0.7, 0.24);
+    cloud(492, 40, 0.8, 0.34);
   });
 }
 

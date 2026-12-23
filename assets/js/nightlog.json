@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-23",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [
+      "**Gable-glazering tint verhogen 0.28→0.35** (sinds 12-07 open, 15+ nachten): `gableGlassMat` clone met higher opacity zodat de kruinglazen als afgesloten constructie lezen, niet als open frame. Verificatie: gables lezen als glas (zichtbare panelen + munties), niet als kaal staal.",
+      "**FPS-guard verifiëren** (baseline 5.5, guard ≥5): meet na item 1+2. Als fps <5 → gras instanties 720→680 OF bloemen 64→60. Verificatie: fps ≥5 in check.sh output; anders terugschroeven.",
+      "**Mouse-wheel zoom** (sinds 12-10 open, nooit gedaan): `.hero3d-container` luistert naar `wheel` events, `zoomState.target *= 1 ± 0.1` (geswallowd alleen als binnen clamp-grenzen). Verificatie: scrollen over canvas zoomt smooth, bij limieten valt scroll door naar pagina-scroll."
+    ],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 3,
+    "plan": [
+      "**Gable-glazering tint verhogen 0.28→0.35** (sinds 12-07 open, 15+ nachten): `gableGlassMat` clone met higher opacity zodat de kruinglazen als afgesloten constructie lezen, niet als open frame. Verificatie: gables lezen als glas (zichtbare panelen + munties), niet als kaal staal.",
+      "**FPS-guard verifiëren** (baseline 5.5, guard ≥5): meet na item 1+2. Als fps <5 → gras instanties 720→680 OF bloemen 64→60. Verificatie: fps ≥5 in check.sh output; anders terugschroeven.",
+      "**Mouse-wheel zoom** (sinds 12-10 open, nooit gedaan): `.hero3d-container` luistert naar `wheel` events, `zoomState.target *= 1 ± 0.1` (geswallowd alleen als binnen clamp-grenzen). Verificatie: scrollen over canvas zoomt smooth, bij limieten valt scroll door naar pagina-scroll."
+    ],
+    "result": "live gezet"
+  },
+  {
     "date": "2026-12-22",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
