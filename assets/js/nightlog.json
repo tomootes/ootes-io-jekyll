@@ -1,5 +1,25 @@
 [
   {
+    "date": "2026-12-24",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [
+      "**FPS guard**: huidige probe 5.5 — ruimschoots ≥5. Mocht het onder 5 zakken: gras 720→680 of bloemen 70→60. Verificatie: check.sh output of browser console fps log.",
+      "**Code-check voor alle andere ideeën**: voordat je iets toevoegt, zoek eerst in hero3d.js of het er al is (zoals 12-22, 12-21, 12-20 lieten zien dat 60% van plan-items verouderd was). Geen nieuw item starten zonder deze check.",
+      "**UI/nightlog data**: nightlog.json is gate-eigendom — nooit van onze kant schrijven. De lege/ongebruikte items in de JSON zijn een gate-side copy-bug. De UI toont correct wat erin staat; procedureel noteren, niet repareren.",
+      "**Vervolg prioriteiten (als 1/2 schoon zijn)**: er is nauwelijks nog iets dat schrijnt. Mogelijke kleine verbeteringen:"
+    ],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 5,
+    "plan": [
+      "**FPS guard**: huidige probe 5.5 — ruimschoots ≥5. Mocht het onder 5 zakken: gras 720→680 of bloemen 70→60. Verificatie: check.sh output of browser console fps log.",
+      "**Code-check voor alle andere ideeën**: voordat je iets toevoegt, zoek eerst in hero3d.js of het er al is (zoals 12-22, 12-21, 12-20 lieten zien dat 60% van plan-items verouderd was). Geen nieuw item starten zonder deze check.",
+      "**UI/nightlog data**: nightlog.json is gate-eigendom — nooit van onze kant schrijven. De lege/ongebruikte items in de JSON zijn een gate-side copy-bug. De UI toont correct wat erin staat; procedureel noteren, niet repareren.",
+      "**Vervolg prioriteiten (als 1/2 schoon zijn)**: er is nauwelijks nog iets dat schrijnt. Mogelijke kleine verbeteringen:"
+    ],
+    "result": "live gezet"
+  },
+  {
     "date": "2026-12-23",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",

@@ -950,6 +950,27 @@ export function init() {
   ibc.rotation.y = 0.18;
   scene.add(ibc);
 
+  // 12-23 (architect plan 5): small rust blooms on cage + pump — the "in
+  // gebruik" signaal. Seeded own rng; tiny spheres, +6 draw calls total.
+  const rustMat = new THREE.MeshStandardMaterial({ color: 0x7b4a2c, roughness: 1 });
+  const rustGeo = new THREE.SphereGeometry(1, 6, 5);
+  const rustRnd = mulberry32(20261223);
+  const rustBlob = (r) => {
+    const m = new THREE.Mesh(rustGeo, rustMat);
+    m.scale.set(r * (0.8 + rustRnd() * 0.5), r * 0.7, r * (0.8 + rustRnd() * 0.5));
+    return m;
+  };
+  for (const [x, y, z, r] of [
+    [S / 2 + gridR / 2, baseY + 0.05, S / 2 + gridR / 2, 0.045], // front-right foot
+    [-S / 2 - gridR / 2, baseY + 0.5, S / 2 + gridR / 2, 0.032], // front-left mid
+    [0.18, baseY + S + 0.03, S / 2 + gridR / 2, 0.028], // top rail front
+    [S / 2 + gridR / 2, baseY + 0.85, -S / 2 - gridR / 2, 0.028], // rear-right high
+  ]) {
+    const s = rustBlob(r);
+    s.position.set(x + (rustRnd() - 0.5) * 0.02, y, z + (rustRnd() - 0.5) * 0.02);
+    ibc.add(s);
+  }
+
   /* ------------------------------------------------------------------ */
   /* Solar: roof panels → charge controller → automatic pump on the IBC   */
   /*                                                                      */
@@ -1115,6 +1136,16 @@ export function init() {
     );
     led.position.set(0.07, 0.09, 0.075);
     pump.add(body, inlet, outlet, led);
+    // 12-23 (plan 5): worn-paint rust blooms on the pump housing corners
+    for (const [x, y, z, r] of [
+      [0.1, -0.12, 0.07, 0.026],
+      [-0.09, 0.06, 0.068, 0.018],
+      [0.02, 0.14, 0.05, 0.014],
+    ]) {
+      const s = rustBlob(r);
+      s.position.set(x, y, z);
+      pump.add(s);
+    }
   }
   pump.position.copy(pumpPointLocal);
   scene.add(pump);
@@ -1957,6 +1988,50 @@ export function init() {
     st.castShadow = true;
     st.receiveShadow = true;
     scene.add(st);
+  }
+
+  // 12-23 (architect plan 5): a few fallen leaves on the interior path —
+  // naturalisme: somebody walks through here. Seeded own rng; the fallen
+  // blades reuse the serrated tomato-leaf geometry with duller colours,
+  // flat on the packed-earth floor (blade geo is flat in XZ already).
+  {
+    const leafRnd = mulberry32(2026122301);
+    const fallenMats = [
+      new THREE.MeshStandardMaterial({ color: 0x77803c, roughness: 0.9, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.9, side: THREE.DoubleSide }),
+    ];
+    for (const [x, z] of [
+      [0.02, 1.38], // aisle, between door stones and left-bed strip
+      [-0.45, 0.3], // aisle mid, next to a stepping stone
+      [0.7, 1.7], // doorway strip, as if trodden in from outside
+    ]) {
+      const lf = new THREE.Mesh(tomatoLeafGeo, fallenMats[(leafRnd() * 2) | 0]);
+      lf.position.set(x, 0.012, z);
+      lf.rotation.y = leafRnd() * Math.PI * 2;
+      lf.scale.setScalar(0.9 + leafRnd() * 0.35);
+      scene.add(lf);
+    }
+  }
+
+  // 12-23 (round 4): two fallen blades on the outdoor doorway strip — the
+  // trail already reads door→kar→wortelbak; a trodden-in leaf makes it feel
+  // used. Seeded own rng; flat on the worn-earth band (y above the decal).
+  {
+    const outLeafRnd = mulberry32(2026122302);
+    const outLeafMats = [
+      new THREE.MeshStandardMaterial({ color: 0x77803c, roughness: 0.9, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.9, side: THREE.DoubleSide }),
+    ];
+    for (const [x, z] of [
+      [0.42, 2.42],
+      [-0.18, 2.68],
+    ]) {
+      const lf = new THREE.Mesh(tomatoLeafGeo, outLeafMats[(outLeafRnd() * 2) | 0]);
+      lf.position.set(x, 0.022, z);
+      lf.rotation.y = outLeafRnd() * Math.PI * 2;
+      lf.scale.setScalar(0.85 + outLeafRnd() * 0.3);
+      scene.add(lf);
+    }
   }
 
   /* Exterior trail (architect plan items 1+3, 12-17): the 12-16 attempt put
@@ -2849,6 +2924,19 @@ function makeSoilTexture() {
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
+    // 12-23 (architect plan 5): coarser tonal blotches on top of the fine
+    // speckle — worked bed soil shows larger moist/dry patches, not only
+    // grain. Local seed only, global Math.random stream untouched.
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = tones[(rnd() * tones.length) | 0];
+      ctx.globalAlpha = 0.3 + rnd() * 0.25;
+      const x = rnd() * 256, y = rnd() * 256;
+      const rx = 10 + rnd() * 22, ry = 8 + rnd() * 16;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, rnd() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   });
 }
 
