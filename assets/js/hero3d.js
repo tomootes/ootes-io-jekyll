@@ -830,7 +830,7 @@ export function init() {
   // through the plastic, the bottom reads as "half full of water"
   const fillBand = new THREE.Mesh(
     new THREE.PlaneGeometry(S * 0.96, S * 0.48),
-    new THREE.MeshBasicMaterial({ color: 0x0f5fa8, transparent: true, opacity: 0.5 })
+    new THREE.MeshBasicMaterial({ color: 0x0f5fa8, transparent: true, opacity: 0.6 })
   );
   fillBand.position.set(0, baseY + S * 0.25, S / 2 + 0.004);
   ibc.add(fillBand);
@@ -838,13 +838,15 @@ export function init() {
   // thin rails hugging the walls, so the half-full level reads from every
   // side (and through the translucent walls on the far side), not just as
   // the front panel's two-tone band. Architect plan item 1 (12-11).
-  const waterlineMat = new THREE.MeshBasicMaterial({ color: 0x87ceeb });
+  // 24-12: lighter + slightly thicker rails so the waterline ring reads as a
+  // physical ring at check distance (0x87ceeb blended into the water hue).
+  const waterlineMat = new THREE.MeshBasicMaterial({ color: 0xd8f4ff });
   const ringY = baseY + S * 0.5;
   const ringOff = S / 2 + 0.012;
   const ringLen = S + 0.03;
-  const ringGeoX = new THREE.CylinderGeometry(0.014, 0.014, ringLen, 6);
+  const ringGeoX = new THREE.CylinderGeometry(0.018, 0.018, ringLen, 6);
   ringGeoX.rotateZ(Math.PI / 2); // rail along X
-  const ringGeoZ = new THREE.CylinderGeometry(0.014, 0.014, ringLen, 6);
+  const ringGeoZ = new THREE.CylinderGeometry(0.018, 0.018, ringLen, 6);
   ringGeoZ.rotateX(Math.PI / 2); // rail along Z
   for (const sz of [-1, 1]) {
     const rail = new THREE.Mesh(ringGeoX, waterlineMat);

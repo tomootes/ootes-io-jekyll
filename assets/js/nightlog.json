@@ -1,5 +1,21 @@
 [
   {
+    "date": "2026-12-25",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [
+      "**Code-check vóór elk item**: voor je iets toevoegt, lees de betreffende sectie in hero3d.js (IBC-tank rond L1600–1800, lange wanden rond L700–900, grond/trail rond L200–400). Als het al staat, sla het over — zoals 12-22 en 12-20 bewezen dat 60% van plan-items verouderd was.",
+      "**FPS guard**: huidige probe 5.7 — ruim veilig. Mocht het tijdens uitvoering zakken naar <5: gras 720→680 of bloemen 70→60 (beide instanced, geen draw-call-penalty)."
+    ],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 4,
+    "plan": [
+      "**Code-check vóór elk item**: voor je iets toevoegt, lees de betreffende sectie in hero3d.js (IBC-tank rond L1600–1800, lange wanden rond L700–900, grond/trail rond L200–400). Als het al staat, sla het over — zoals 12-22 en 12-20 bewezen dat 60% van plan-items verouderd was.",
+      "**FPS guard**: huidige probe 5.7 — ruim veilig. Mocht het tijdens uitvoering zakken naar <5: gras 720→680 of bloemen 70→60 (beide instanced, geen draw-call-penalty)."
+    ],
+    "result": "live gezet"
+  },
+  {
     "date": "2026-12-24",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
