@@ -152,7 +152,7 @@ export function init() {
     return geo;
   }
 
-  const GRASS_COUNT = 720;
+  const GRASS_COUNT = 680;
   const FLOWER_COUNT = 70;
   const grass = new THREE.InstancedMesh(
     makeGrassTuftGeometry(),
@@ -2507,8 +2507,15 @@ export function init() {
       .hero-nightlog .nl-tab[aria-selected="true"] { opacity: 1; border-bottom-color: var(--brand-primary, #0de5a8); font-weight: 700; }
       .hero-nightlog .nl-panel h3 { font-size: 1.05rem; margin: 0 0 .5rem; }
       .hero-nightlog .nl-llm { margin: 0 0 .5rem; font-size: .8rem; opacity: .7; }
-      .hero-nightlog .nl-panel ul { margin: 0; padding-left: 1.2rem; }
+      .hero-nightlog .nl-panel ul { margin: 0; padding-left: 1.2rem; list-style: disc; }
+      .hero-nightlog .nl-panel ol { margin: 0; padding-left: 1.4rem; list-style: decimal; }
       .hero-nightlog .nl-panel li { margin: .25rem 0; font-size: .9rem; }
+      /* 12-25: the theme's base CSS strips list markers, so the night panels
+         read as plain paragraphs. Force markers + style inline code / blocks
+         so the gate-written markdown renders nicely. */
+      .hero-nightlog .nl-panel code { background: rgba(127, 127, 127, .18); padding: 0 .3rem; border-radius: .25rem; font-size: .85em; }
+      .hero-nightlog .nl-panel pre { background: rgba(127, 127, 127, .12); padding: .5rem .7rem; border-radius: .3rem; overflow-x: auto; }
+      .hero-nightlog .nl-panel blockquote { border-left: 3px solid var(--brand-primary, #0de5a8); margin: .5rem 0; padding: 0 0 0 .75rem; opacity: .85; }
       .hero-nightlog .nl-empty { opacity: .6; font-size: .9rem; }
       /* 12-18 (architect plan 1+3): the hero used to be 60rem tall, so the
          calendar lived two viewports below the fold and never showed up in the

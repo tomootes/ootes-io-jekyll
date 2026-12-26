@@ -1,5 +1,19 @@
 [
   {
+    "date": "2026-12-26",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [
+      "**FPS guard + gras/bloemen A/B** — huidige fps 5.4 (check-resultaat). Notities zeggen: onder 5 → gras 720→680 of bloemen 70→60. Eén ronde: gras aantal 720→680, check fps. Als ≥5: opslaan. Zo niet: terug 720. Geen andere scene-wijzigingen deze ronde."
+    ],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 4,
+    "plan": [
+      "**FPS guard + gras/bloemen A/B** — huidige fps 5.4 (check-resultaat). Notities zeggen: onder 5 → gras 720→680 of bloemen 70→60. Eén ronde: gras aantal 720→680, check fps. Als ≥5: opslaan. Zo niet: terug 720. Geen andere scene-wijzigingen deze ronde."
+    ],
+    "result": "live gezet"
+  },
+  {
     "date": "2026-12-25",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
