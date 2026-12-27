@@ -1170,11 +1170,44 @@ export function init() {
     V(2.0, 0.2, 1.15), // ends on the bed's drip line — supply connected
   ]);
   const hose = new THREE.Mesh(
-    new THREE.TubeGeometry(hoseCurve, 40, 0.022, 6),
+    new THREE.TubeGeometry(hoseCurve, 40, 0.028, 6),
     new THREE.MeshStandardMaterial({ color: 0x2e7d4f, roughness: 0.7 })
   );
   hose.castShadow = true;
   scene.add(hose);
+
+  // 12-26 (architect plan 1): hose readability — the pump→floor→bed route read
+  // as one vague arc at check distance. Three small connection points make the
+  // water circuit read as connected: a collar where the hose leaves the pump,
+  // two ground saddles pressing the hose down, and a tee at the drip-line end.
+  {
+    const fitMat = new THREE.MeshStandardMaterial({
+      color: 0x23282e,
+      roughness: 0.55,
+      metalness: 0.35,
+    });
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.1, 8), fitMat);
+    collar.position.copy(pumpOutlet);
+    collar.rotation.z = 0.45; // lean with the hose drop out of the pump
+    collar.castShadow = true;
+    scene.add(collar);
+    // ground saddles: the hose visibly rests here instead of floating
+    for (const [x, z] of [
+      [-0.72, 2.78],
+      [0.42, 2.34],
+    ]) {
+      const saddle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.13, 6), fitMat);
+      saddle.rotation.z = Math.PI / 2;
+      saddle.position.set(x, 0.04, z);
+      saddle.castShadow = true;
+      scene.add(saddle);
+    }
+    // tee where the hose clicks onto the bed's drip line
+    const tee = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), fitMat);
+    tee.position.set(2.0, 0.2, 1.15);
+    tee.castShadow = true;
+    scene.add(tee);
+  }
 
   /* ------------------------------------------------------------------ */
   /* Tomato plants (inside)                                             */
@@ -1496,7 +1529,7 @@ export function init() {
           V(bx + 0.4, BED_SOIL_TOP, bz + 0.18),
         ]),
         16,
-        0.008,
+        0.012,
         5
       ),
       dripMat
@@ -1779,6 +1812,28 @@ export function init() {
       carrotBed.add(peek);
     }
 
+    // 12-26 (architect plan 2): three hero carrot shoulders on the camera-side
+    // row — a bigger orange cone + leaf sprout so the bed reads as carrots, not
+    // only as a green clump. Seeded own rng; the global Math.random stream stays
+    // untouched so grass/flower/tree placement does not shift.
+    {
+      const heroRnd = mulberry32(2026122602);
+      for (const tx of [-0.4, -0.08, 0.26]) {
+        const shoulder = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.13, 7), carrotBodyMat);
+        shoulder.rotation.x = Math.PI; // tip down, into the soil
+        shoulder.position.set(
+          tx + (heroRnd() - 0.5) * 0.05,
+          0.2 + heroRnd() * 0.02,
+          0.16 + (heroRnd() - 0.5) * 0.04
+        );
+        shoulder.castShadow = true;
+        const sprout = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.12, 4), carrotTopMat);
+        sprout.position.set(shoulder.position.x, 0.3, shoulder.position.z);
+        sprout.rotation.set((heroRnd() - 0.5) * 0.4, 0, (heroRnd() - 0.5) * 0.4);
+        carrotBed.add(shoulder, sprout);
+      }
+    }
+
     // A hand trowel resting on the soil — work stopped a moment ago
     const trowel = new THREE.Group();
     const tHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 8), woodMat);
@@ -2027,6 +2082,10 @@ export function init() {
     for (const [x, z] of [
       [0.42, 2.42],
       [-0.18, 2.68],
+      // 12-26 (plan item 4): two more trodden-in blades near the barrow,
+      // inside the grass-exclusion feather so they sit on bare earth and read.
+      [1.62, 2.95],
+      [2.12, 2.92],
     ]) {
       const lf = new THREE.Mesh(tomatoLeafGeo, outLeafMats[(outLeafRnd() * 2) | 0]);
       lf.position.set(x, 0.022, z);
@@ -2527,7 +2586,7 @@ export function init() {
       .hero-nightlog h2 { font-size: 1.15rem; margin-bottom: .15rem; }
       .hero-nightlog .nl-sched { margin-bottom: .6rem; }
       .hero-nightlog .nl-cal { margin-bottom: .7rem; }
-      .hero-nightlog .nl-day { font-size: .72rem; padding: .22rem .45rem; }
+      .hero-nightlog .nl-day { font-size: .72rem; padding: .32rem .5rem; } /* 12-26: mobile touch target ≥24px (probe: 22px before) */
       .hero-nightlog .nl-tab { font-size: .78rem; padding: .2rem .5rem; }
     `;
     document.head.appendChild(style);

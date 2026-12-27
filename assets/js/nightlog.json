@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-27",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [
+      "Items 1-4 alleen opslaan als ze op de screenshot als verbetering lezen — verwachte A/B's zijn neutraal gezien de verzadigde scène.",
+      "Gesloten houden: struikband, linker PV-paar, muur-parallele trail, nightlog.json bestand.",
+      "Code-regels: munties wanden+dak L640–651, pomp 0x4a5560 L1005, label #fff L3011, waterlijn-ring L843, fill-band L833 — controleer tegen deze regels voordat je items voorstelt."
+    ],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 6,
+    "plan": [
+      "Items 1-4 alleen opslaan als ze op de screenshot als verbetering lezen — verwachte A/B's zijn neutraal gezien de verzadigde scène.",
+      "Gesloten houden: struikband, linker PV-paar, muur-parallele trail, nightlog.json bestand.",
+      "Code-regels: munties wanden+dak L640–651, pomp 0x4a5560 L1005, label #fff L3011, waterlijn-ring L843, fill-band L833 — controleer tegen deze regels voordat je items voorstelt."
+    ],
+    "result": "live gezet"
+  },
+  {
     "date": "2026-12-26",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
