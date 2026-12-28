@@ -1,5 +1,19 @@
 [
   {
+    "date": "2026-12-28",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [
+      "**Gras exclusie rond wortels** (voor punt 1): pas grass exclusion ellips aan om de nieuwe wortels op de grond vrij te houden van grassprietjes, net als bij de wheelbarrow (ellips center, a, b). Check op screenshot: wortels liggen op \"vrij\" grondvlak, geen grassprietjes erdoorheen."
+    ],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 4,
+    "plan": [
+      "**Gras exclusie rond wortels** (voor punt 1): pas grass exclusion ellips aan om de nieuwe wortels op de grond vrij te houden van grassprietjes, net als bij de wheelbarrow (ellips center, a, b). Check op screenshot: wortels liggen op \"vrij\" grondvlak, geen grassprietjes erdoorheen."
+    ],
+    "result": "live gezet"
+  },
+  {
     "date": "2026-12-27",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",

@@ -200,7 +200,7 @@ export function init() {
         return d < 1 ? 1 - d : 0; // 1 at centre, 0 at edge
       };
       const wFeather = feather(1.9, 2.8, 1.2, 1.0);
-      const cFeather = feather(-2.3, 2.4, 1.05, 1.05);
+      const cFeather = feather(-2.1, 2.3, 1.05, 1.05);
       const tFeather = feather(-1.1, 2.75, 1.05, 0.95);
       // Rain barrel at the downpipe corner (12-19) — no grass through it.
       const bFeather = feather(3.38, 2.45, 0.62, 0.62);
@@ -325,7 +325,7 @@ export function init() {
         const a = rnd() * Math.PI * 2;
         pos.set(Math.cos(a) * r, 0, Math.sin(a) * r * 0.8);
         if (Math.abs(pos.x) < 3.7 && Math.abs(pos.z) < 2.9) continue;
-        const mf = Math.max(feather(1.9, 2.8, 1.2, 1.0), feather(-2.3, 2.4, 1.05, 1.05),
+        const mf = Math.max(feather(1.9, 2.8, 1.2, 1.0), feather(-2.1, 2.3, 1.05, 1.05),
           feather(-1.1, 2.75, 1.05, 0.95), feather(3.38, 2.45, 0.62, 0.62));
         if (mf > 0 && rnd() < mf) continue;
         const s = 0.7 + rnd() * 0.7;
@@ -1709,6 +1709,27 @@ export function init() {
   // the tray holds five; these three are mid-work, lying where someone
   // dropped them. Seeded, on the ground, right of the barrow — kept clear
   // of the door strip and the frame's bottom-right cut zone (z <= 2.62).
+  // Helper shared with the bed-side drop below (12-27 night, plan 1).
+  function lyingCarrot(x, z, ry, rnd) {
+    const c = new THREE.Group();
+    const root = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.26, 8), carrotBodyMat);
+    root.rotation.z = Math.PI / 2; // lying on its side
+    root.castShadow = true;
+    const tuft = new THREE.Group();
+    for (let k = 0; k < 3; k++) {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.13, 4), carrotTopMat);
+      blade.geometry.translate(0, 0.065, 0);
+      blade.rotation.x = (rnd() - 0.5) * 0.8;
+      blade.rotation.y = k * 1.1 + rnd() * 0.5;
+      tuft.add(blade);
+    }
+    tuft.position.x = 0.14; // at the thick end
+    tuft.rotation.z = -Math.PI / 2 + (rnd() - 0.5) * 0.4; // tuft lies down, not up
+    c.add(root, tuft);
+    c.rotation.y = ry;
+    c.position.set(x, 0.035, z);
+    scene.add(c);
+  }
   {
     const rnd = mulberry32(20261220);
     const lying = [
@@ -1716,26 +1737,20 @@ export function init() {
       [2.3, 2.48, -2.6],
       [2.06, 2.62, -2.0],
     ];
-    for (const [x, z, ry] of lying) {
-      const c = new THREE.Group();
-      const root = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.26, 8), carrotBodyMat);
-      root.rotation.z = Math.PI / 2; // lying on its side
-      root.castShadow = true;
-      const tuft = new THREE.Group();
-      for (let k = 0; k < 3; k++) {
-        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.13, 4), carrotTopMat);
-        blade.geometry.translate(0, 0.065, 0);
-        blade.rotation.x = (rnd() - 0.5) * 0.8;
-        blade.rotation.y = k * 1.1 + rnd() * 0.5;
-        tuft.add(blade);
-      }
-      tuft.position.x = 0.14; // at the thick end
-      tuft.rotation.z = -Math.PI / 2 + (rnd() - 0.5) * 0.4; // tuft lies down, not up
-      c.add(root, tuft);
-      c.rotation.y = ry;
-      c.position.set(x, 0.035, z);
-      scene.add(c);
-    }
+    for (const [x, z, ry] of lying) lyingCarrot(x, z, ry, rnd);
+  }
+  // 12-27 night (plan 1): three more pulled carrots lying on the ground in
+  // front of the carrot bed, as if pulled and set down mid-work. Own seed;
+  // the cFeather grass exclusion (-2.3, 2.4, 1.05) keeps this strip free of
+  // grass blades, so the roots lie on bare ground like the barrow-side three.
+  {
+    const rnd = mulberry32(2026122801);
+    const lying = [
+      [-2.78, 2.98, 0.5],
+      [-2.34, 3.12, 0.9],
+      [-1.92, 2.88, 0.2],
+    ];
+    for (const [x, z, ry] of lying) lyingCarrot(x, z, ry, rnd);
   }
 
   // Carrot bed: a small raised planter laid out in tidy rows, left of the door
@@ -1848,7 +1863,7 @@ export function init() {
     trowel.rotation.set(1.35, -0.6, 0);
     carrotBed.add(trowel);
   }
-  carrotBed.position.set(-2.3, 0, 2.4);
+  carrotBed.position.set(-2.1, 0, 2.3); // 12-27 night (plan 4): nudged toward center for mobile framing
   carrotBed.rotation.y = 0.35;
   scene.add(carrotBed);
 
@@ -2086,6 +2101,11 @@ export function init() {
       // inside the grass-exclusion feather so they sit on bare earth and read.
       [1.62, 2.95],
       [2.12, 2.92],
+      // 12-27 night (plan 1): two blades by the freshly pulled carrots in
+      // front of the carrot bed — same feathered exclusion keeps them on
+      // bare earth, reinforcing "someone was just working here".
+      [-2.5, 2.72],
+      [-1.72, 3.0],
     ]) {
       const lf = new THREE.Mesh(tomatoLeafGeo, outLeafMats[(outLeafRnd() * 2) | 0]);
       lf.position.set(x, 0.022, z);
@@ -3000,6 +3020,17 @@ function makeSoilTexture() {
       ctx.globalAlpha = 0.3 + rnd() * 0.25;
       const x = rnd() * 256, y = rnd() * 256;
       const rx = 10 + rnd() * 22, ry = 8 + rnd() * 16;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, rnd() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 12-27 night (plan 3): another 18 coarser patches, a step larger still —
+    // at extreme close-up (zoom −) the beds read marbled, not smooth speckle.
+    for (let i = 0; i < 18; i++) {
+      ctx.fillStyle = tones[(rnd() * tones.length) | 0];
+      ctx.globalAlpha = 0.25 + rnd() * 0.3;
+      const x = rnd() * 256, y = rnd() * 256;
+      const rx = 22 + rnd() * 34, ry = 16 + rnd() * 26;
       ctx.beginPath();
       ctx.ellipse(x, y, rx, ry, rnd() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
