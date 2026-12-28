@@ -24,7 +24,6 @@ exclude:
   - GREENHOUSE-NIGHTLY.md
   - package.json
   - postcss.config.js
-  - tailwind.config.js
   - _sass
   - css
   - js
