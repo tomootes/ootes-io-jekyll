@@ -152,8 +152,8 @@ export function init() {
     return geo;
   }
 
-  const GRASS_COUNT = 680;
-  const FLOWER_COUNT = 70;
+  const GRASS_COUNT = 640; // 12-28 night: fps guard (<5) — 680→640
+  const FLOWER_COUNT = 60; // 12-28 night: fps guard, tweede hefbom — 70→60
   const grass = new THREE.InstancedMesh(
     makeGrassTuftGeometry(),
     new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }),
@@ -204,7 +204,12 @@ export function init() {
       const tFeather = feather(-1.1, 2.75, 1.05, 0.95);
       // Rain barrel at the downpipe corner (12-19) — no grass through it.
       const bFeather = feather(3.38, 2.45, 0.62, 0.62);
-      const maxFeather = Math.max(wFeather, cFeather, tFeather, bFeather);
+      // Harvest crate beside the barrow (12-28 night).
+      const hFeather = feather(2.45, 2.35, 0.75, 0.65);
+      // Beehive boxes in the left meadow (12-28 night): feather covers both
+      // colonies of the apiary row.
+      const vFeather = feather(-4.95, 3.55, 1.05, 0.7);
+      const maxFeather = Math.max(wFeather, cFeather, tFeather, bFeather, hFeather, vFeather);
       if (maxFeather > 0 && rnd() < maxFeather) continue;
       const s = 0.65 + rnd() * 1.0;
       pos.set(x, 0, z);
@@ -242,6 +247,124 @@ export function init() {
   grass.castShadow = true;
   grass.receiveShadow = true;
   scene.add(grass, flowers);
+
+  /* Butterflies over the meadow (night 2026-12-28): a handful of wing-pairs
+     circling the flower ring — the solarpunk garden should hum with life.
+     One InstancedMesh, matrices refreshed in the animate loop (6 instances =
+     negligible CPU); wings "flap" via a scale pulse, which reads as motion at
+     the check distance. Kept off the view corridor so the doorway stays clear. */
+  const butterflies = (() => {
+    const wingGeo = new THREE.BufferGeometry();
+    wingGeo.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(
+        [
+          -0.1, 0, 0.03, -0.03, 0, -0.05, -0.02, 0, 0.05,
+          0.1, 0, 0.03, 0.03, 0, -0.05, 0.02, 0, 0.05,
+        ],
+        3
+      )
+    );
+    wingGeo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.7,
+      side: THREE.DoubleSide,
+    });
+    const N = 6;
+    const mesh = new THREE.InstancedMesh(wingGeo, mat, N);
+    const rnd = mulberry32(2026122803);
+    const seeds = [];
+    const col = new THREE.Color();
+    for (let i = 0; i < N; i++) {
+      // two loose clusters over the meadow, left and right of the view corridor
+      const side = i % 2 === 0 ? -1 : 1;
+      seeds.push({
+        bx: side * (4.2 + rnd() * 2.2),
+        bz: 2.6 + rnd() * 3.4,
+        by: 0.5 + rnd() * 0.9,
+        r: 0.35 + rnd() * 0.5,
+        sp: 0.25 + rnd() * 0.3,
+        ph: rnd() * Math.PI * 2,
+      });
+      // colour: mostly white, every third one a monarch-orange
+      if (i % 3 === 2) col.setHSL(0.06 + rnd() * 0.02, 0.7, 0.52);
+      else col.setHSL(0.0, 0.0, 0.85 + rnd() * 0.12);
+      mesh.setColorAt(i, col);
+    }
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    return { mesh, seeds };
+  })();
+  scene.add(butterflies.mesh);
+  {
+    const up = new THREE.Vector3(0, 1, 0);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const p = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    butterflies.update = (t) => {
+      for (let i = 0; i < butterflies.seeds.length; i++) {
+        const s = butterflies.seeds[i];
+        const a = t * s.sp + s.ph;
+        p.set(
+          s.bx + Math.cos(a) * s.r,
+          s.by + Math.sin(t * 0.7 + s.ph) * 0.12,
+          s.bz + Math.sin(a * 0.8) * s.r * 0.6
+        );
+        q.setFromAxisAngle(up, a * 0.5);
+        sc.set(0.35 + Math.abs(Math.sin(t * 7 + s.ph * 3)) * 0.75, 1, 1);
+        m.compose(p, q, sc);
+        butterflies.mesh.setMatrixAt(i, m);
+      }
+      butterflies.mesh.instanceMatrix.needsUpdate = true;
+    };
+    butterflies.update(0); // sane static frame even under reduced motion
+  }
+
+  /* Beehive boxes in the left meadow (night 2026-12-28): the solarpunk
+     pollinator station — bees that pollinate the greenhouse crops have a home,
+     and the left meadow gets a tended focal point instead of open dirt. One
+     InstancedMesh of unit boxes, 6 instances = 1 draw call. */
+  {
+    const hiveBoxes = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ roughness: 0.8 }),
+      12
+    );
+    {
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const p = new THREE.Vector3();
+      const sc = new THREE.Vector3();
+      const col = new THREE.Color();
+      const put = (n, x, y, z, sx, sy, sz, hex) => {
+        p.set(x, y, z);
+        q.identity();
+        sc.set(sx, sy, sz);
+        m.compose(p, q, sc);
+        hiveBoxes.setMatrixAt(n, m);
+        col.set(hex);
+        hiveBoxes.setColorAt(n, col);
+      };
+      // two brood boxes, lid rim, roof slab, landing board, stand — twice:
+      // an apiary is a row of colonies, not one stray box (12-28 night).
+      let nn = 0;
+      for (const row of [0, -0.78]) {
+        put(nn++, row, 0.16, 0, 0.42, 0.28, 0.3, 0xe6ddcc);
+        put(nn++, row, 0.44, 0, 0.42, 0.26, 0.3, 0xf2ece0);
+        put(nn++, row, 0.6, 0, 0.45, 0.05, 0.33, 0xb0603c);
+        put(nn++, row, 0.66, 0, 0.47, 0.04, 0.35, 0x7a8a55); // moss/sedum roof — the solarpunk green-roof touch
+        put(nn++, row, 0.06, 0.21, 0.3, 0.02, 0.12, 0x8a6a45);
+        put(nn++, row, 0.02, 0, 0.46, 0.04, 0.34, 0x9a9a92);
+      }
+      hiveBoxes.instanceMatrix.needsUpdate = true;
+      if (hiveBoxes.instanceColor) hiveBoxes.instanceColor.needsUpdate = true;
+    }
+    hiveBoxes.castShadow = false; // contact blob grounds it; saves a shadow-pass draw (fps guard)
+    hiveBoxes.position.set(-4.6, 0, 3.4);
+    hiveBoxes.rotation.y = 0.5;
+    scene.add(hiveBoxes);
+  }
 
   /* ------------------------------------------------------------------ */
   /* Mid-ground shrub beds (12-19 night): the band between the lawn ring   */
@@ -1481,6 +1604,23 @@ export function init() {
     const seedling = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), leafMatB);
     seedling.position.set(-0.32, 0.9, 0);
     bench.add(seedling);
+    // Strawberry berries in the upright pot (opdracht: "all other kind of
+    // vegetables"): three ripe berries spilling over the rim, merged into one
+    // geometry = 1 draw call.
+    {
+      const parts = [];
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.1 + 0.7;
+        const g = new THREE.SphereGeometry(0.022, 6, 5).toNonIndexed();
+        g.translate(-0.32 + Math.cos(a) * 0.055, 0.87, Math.sin(a) * 0.055);
+        parts.push(g);
+      }
+      const berries = new THREE.Mesh(
+        mergeGeos(parts),
+        new THREE.MeshStandardMaterial({ color: 0xc22f2f, roughness: 0.5 })
+      );
+      bench.add(berries);
+    }
     // Lettuce heads (opdracht: "all other kind of vegetables"): one in the
     // empty upright pot, one sitting on the bench top as a just-picked head.
     // Bright yellow-green, squashed spheres with lobes = reads as lettuce.
@@ -1515,6 +1655,87 @@ export function init() {
     scene.add(twine);
   }
 
+  /* Hanging ivy baskets from the ridge beam (night 2026-12-28): the upper
+     interior between the plant tops and the roof was an empty grey band seen
+     through the front glass. Three terracotta baskets on short cords fill that
+     void with trailing green — and stay above head height (lowest leaf ≈1.95 m,
+     the aisle must stay walkable). Pots, cords and leaves each ride in ONE
+     InstancedMesh = 3 draw calls. */
+  {
+    const BASKETS = [-1.0, 0.2, 1.4];
+    const POT_Y = 2.5;
+    const rnd = mulberry32(2026122802);
+    const terra = new THREE.MeshStandardMaterial({ color: 0xb0603c, roughness: 0.8 });
+    const cordMat = new THREE.MeshStandardMaterial({ color: 0x8a7a55, roughness: 0.9 });
+    const ivyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide });
+    const pots = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.115, 0.075, 0.15, 10), terra, BASKETS.length);
+    const cords = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.005, 0.005, 1, 4), cordMat, BASKETS.length * 2);
+    const LEAVES_PER = 30;
+    const ivy = new THREE.InstancedMesh(tomatoLeafGeo, ivyMat, BASKETS.length * LEAVES_PER);
+    {
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const p = new THREE.Vector3();
+      const sc = new THREE.Vector3();
+      const eul = new THREE.Euler();
+      const col = new THREE.Color();
+      let ni = 0;
+      let nc = 0;
+      BASKETS.forEach((bx, bi) => {
+        // pot on the ridge line
+        p.set(bx, POT_Y, 0);
+        q.identity();
+        sc.setScalar(1);
+        m.compose(p, q, sc);
+        pots.setMatrixAt(bi, m);
+        // two cords from the rim up to the ridge beam
+        for (const cz of [-0.05, 0.05]) {
+          p.set(bx + cz, (RIDGE + POT_Y) / 2, 0);
+          sc.set(1, RIDGE - POT_Y, 1);
+          m.compose(p, q, sc);
+          cords.setMatrixAt(nc++, m);
+        }
+        // leaf dome spilling over the rim
+        for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * Math.PI * 2 + rnd() * 0.4;
+          const rr = 0.08 + rnd() * 0.07;
+          p.set(bx + Math.cos(a) * rr, POT_Y + 0.02 + rnd() * 0.05, Math.sin(a) * rr);
+          eul.set(-0.7 - rnd() * 0.5, a, (rnd() - 0.5) * 0.6);
+          q.setFromEuler(eul);
+          sc.setScalar(0.75 + rnd() * 0.5);
+          m.compose(p, q, sc);
+          ivy.setMatrixAt(ni, m);
+          col.setHSL(0.25 + rnd() * 0.08, 0.45 + rnd() * 0.2, 0.3 + rnd() * 0.14);
+          ivy.setColorAt(ni, col);
+          ni++;
+        }
+        // two trailing strands, leaves stepping down and out
+        for (let s = 0; s < 2; s++) {
+          const a0 = rnd() * Math.PI * 2;
+          for (let i = 0; i < 6; i++) {
+            const a = a0 + i * 0.5 + rnd() * 0.3;
+            const rr = 0.1 + i * 0.012;
+            p.set(bx + Math.cos(a) * rr, POT_Y - 0.04 - i * 0.11, Math.sin(a) * rr);
+            eul.set(-0.2 - rnd() * 0.3, a, (rnd() - 0.5) * 0.5);
+            q.setFromEuler(eul);
+            sc.setScalar(0.5 + rnd() * 0.35);
+            m.compose(p, q, sc);
+            ivy.setMatrixAt(ni, m);
+            col.setHSL(0.26 + rnd() * 0.07, 0.45 + rnd() * 0.2, 0.28 + rnd() * 0.14);
+            ivy.setColorAt(ni, col);
+            ni++;
+          }
+        }
+      });
+      pots.instanceMatrix.needsUpdate = true;
+      cords.instanceMatrix.needsUpdate = true;
+      ivy.count = ni;
+      ivy.instanceMatrix.needsUpdate = true;
+      if (ivy.instanceColor) ivy.instanceColor.needsUpdate = true;
+    }
+    scene.add(pots, cords, ivy);
+  }
+
   /* Drip irrigation: a thin black line runs through each bed along the
      soil line, so the pump → hose → beds story is complete — every plant
      gets fed, the way a setup like this is actually wired. */
@@ -1534,7 +1755,7 @@ export function init() {
       ),
       dripMat
     );
-    drip.castShadow = true;
+    drip.castShadow = false; // thin line inside a bed — its shadow never reads; saves 4 shadow-pass draws (fps guard 12-28)
     scene.add(drip);
   }
 
@@ -1866,6 +2087,90 @@ export function init() {
   carrotBed.position.set(-2.1, 0, 2.3); // 12-27 night (plan 4): nudged toward center for mobile framing
   carrotBed.rotation.y = 0.35;
   scene.add(carrotBed);
+
+  /* Harvest crate beside the wheelbarrow (night 2026-12-28): the barrow already
+     carries a load of pulled carrots; a slatted crate of just-picked tomatoes
+     next to it pushes the "someone was just working here" beat one step
+     further. All slats + posts ride in ONE InstancedMesh, the fruit in another
+     = 2 draw calls total (same budget rule as the treeline/grass). */
+  const harvestCrate = new THREE.Group();
+  {
+    const W = 0.56, D = 0.4, H = 0.3;
+    const slatGeo = new THREE.BoxGeometry(1, 1, 1);
+    const slats = new THREE.InstancedMesh(slatGeo, woodMat, 13);
+    {
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const p = new THREE.Vector3();
+      const sc = new THREE.Vector3();
+      let n = 0;
+      const put = (x, y, z, sx, sy, sz) => {
+        p.set(x, y, z);
+        sc.set(sx, sy, sz);
+        m.compose(p, q, sc);
+        slats.setMatrixAt(n++, m);
+      };
+      // four corner posts
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1])
+          put(sx * (W / 2 - 0.025), H / 2, sz * (D / 2 - 0.025), 0.05, H, 0.05);
+      // two horizontal slats per side, gaps between (a real slatted crate)
+      for (const y of [0.1, 0.22]) {
+        put(0, y, -D / 2, W, 0.055, 0.03);
+        put(0, y, D / 2, W, 0.055, 0.03);
+        put(-W / 2, y, 0, 0.03, 0.055, D);
+        put(W / 2, y, 0, 0.03, 0.055, D);
+      }
+      put(0, 0.03, 0, W, 0.04, D); // bottom board
+      slats.count = n;
+      slats.instanceMatrix.needsUpdate = true;
+    }
+    // no castShadow: the contact-shadow blob grounds the crate; saves a shadow-pass draw (fps guard)
+    harvestCrate.add(slats);
+
+    // Just-picked fruit: a loose mound of red/orange with one or two green
+    // still ripening; per-instance colour jitter so no two read identical.
+    const fruitGeo = new THREE.SphereGeometry(0.06, 8, 6);
+    fruitGeo.scale(1, 0.86, 1);
+    const fruitMat = new THREE.MeshStandardMaterial({ roughness: 0.42 });
+    const fruit = new THREE.InstancedMesh(fruitGeo, fruitMat, 13);
+    {
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const p = new THREE.Vector3();
+      const sc = new THREE.Vector3(1, 1, 1);
+      const col = new THREE.Color();
+      const rnd = mulberry32(20261228);
+      let n = 0;
+      for (let i = 0; i < 10; i++) {
+        const a = rnd() * Math.PI * 2;
+        const rr = rnd() * 0.16;
+        p.set(Math.cos(a) * rr, H - 0.03 + rnd() * 0.03, Math.sin(a) * rr * 0.7);
+        m.compose(p, q, sc);
+        fruit.setMatrixAt(n, m);
+        col.setHSL(rnd() < 0.8 ? rnd() * 0.03 : 0.08 + rnd() * 0.04, 0.75, 0.42 + rnd() * 0.1);
+        fruit.setColorAt(n, col);
+        n++;
+      }
+      // three dropped tomatoes on the grass beside the crate (12-28): the
+      // harvest does not land perfectly; same mesh, same draw call.
+      const drops = [[0.5, 0.12], [0.62, -0.08], [0.4, 0.34]];
+      for (const [dx, dz] of drops) {
+        p.set(dx + (rnd() - 0.5) * 0.06, 0.05, dz + (rnd() - 0.5) * 0.06);
+        m.compose(p, q, sc);
+        fruit.setMatrixAt(n, m);
+        col.setHSL(rnd() * 0.03, 0.75, 0.4 + rnd() * 0.1);
+        fruit.setColorAt(n, col);
+        n++;
+      }
+      fruit.instanceMatrix.needsUpdate = true;
+      if (fruit.instanceColor) fruit.instanceColor.needsUpdate = true;
+    }
+    harvestCrate.add(fruit);
+  }
+  harvestCrate.position.set(2.45, 0, 2.35);
+  harvestCrate.rotation.y = -0.35;
+  scene.add(harvestCrate);
 
   /* Lettuce bed inside, front-left: the opdracht asks for "tomatoes, plus all
      other kind of vegetables ... growing inside" — with only tomatoes the
@@ -2432,6 +2737,8 @@ export function init() {
     blob(barrow.position.x, barrow.position.z, 1.55, 1.05);
     blob(wateringCan.position.x, wateringCan.position.z, 0.66, 0.66);
     blob(carrotBed.position.x, carrotBed.position.z, 1.75, 1.05);
+    blob(harvestCrate.position.x, harvestCrate.position.z, 0.9, 0.75);
+    blob(-4.95, 3.55, 1.6, 0.9);
   }
 
   /* ------------------------------------------------------------------ */
@@ -2841,6 +3148,9 @@ export function init() {
       pos.setX(i, pos.getX(i) + Math.sin(t * 0.5 + i) * 0.0008);
     }
     pos.needsUpdate = true;
+
+    // Butterflies circling the meadow (night 2026-12-28)
+    butterflies.update(t);
 
     renderer.render(scene, camera);
   }
