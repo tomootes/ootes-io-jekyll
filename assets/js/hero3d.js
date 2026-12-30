@@ -152,7 +152,7 @@ export function init() {
     return geo;
   }
 
-  const GRASS_COUNT = 640; // 12-28 night: fps guard (<5) — 680→640
+  const GRASS_COUNT = 600; // 12-29 night: fps guard (4.9 < 5) — 640→600 A/B
   const FLOWER_COUNT = 60; // 12-28 night: fps guard, tweede hefbom — 70→60
   const grass = new THREE.InstancedMesh(
     makeGrassTuftGeometry(),

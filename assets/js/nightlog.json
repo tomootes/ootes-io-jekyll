@@ -1,5 +1,23 @@
 [
   {
+    "date": "2026-12-30",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [
+      "**FPS guard A/B: gras 640→600** — huidige fps 4.9 (onder guard ≥5). Eén ronde: gras instanties 640→600, check fps. Als ≥5: opslaan. Zo niet: terug 640. Verificatie: check.sh fps output of browser console fps log.",
+      "**Als gras A/B neutraal is: bloemen 60→50** — tweede A/B als 1 geen meetbaar effect gaf. Bloemen instanties 60→50, check fps ≥5. Verificatie: idem.",
+      "**Geen andere scene-wijzigingen** — de scène is verzadigd; alle notities van 12-28 bevestigen dat A/B's neutraal zullen zijn voor visuele tweaks. Alleen numerieke fps-guard herstellen deze nacht."
+    ],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 4,
+    "plan": [
+      "**FPS guard A/B: gras 640→600** — huidige fps 4.9 (onder guard ≥5). Eén ronde: gras instanties 640→600, check fps. Als ≥5: opslaan. Zo niet: terug 640. Verificatie: check.sh fps output of browser console fps log.",
+      "**Als gras A/B neutraal is: bloemen 60→50** — tweede A/B als 1 geen meetbaar effect gaf. Bloemen instanties 60→50, check fps ≥5. Verificatie: idem.",
+      "**Geen andere scene-wijzigingen** — de scène is verzadigd; alle notities van 12-28 bevestigen dat A/B's neutraal zullen zijn voor visuele tweaks. Alleen numerieke fps-guard herstellen deze nacht."
+    ],
+    "result": "live gezet"
+  },
+  {
     "date": "2026-12-29",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
