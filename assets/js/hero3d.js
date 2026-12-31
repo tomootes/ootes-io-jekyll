@@ -226,7 +226,7 @@ export function init() {
       // at desktop distance; slightly larger keeps them legible as a meadow.
       if (flowersPlaced < FLOWER_COUNT && rnd() < 0.12) {
         pos.set(x, 0.1 + rnd() * 0.09, z);
-        scl.setScalar(1.1 + rnd() * 1.0);
+        scl.setScalar(1.5 + rnd() * 1.0);
         q.identity();
         m.compose(pos, q, scl);
         flowers.setMatrixAt(flowersPlaced, m);
@@ -561,7 +561,7 @@ export function init() {
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xbfe6f0,
     transparent: true,
-    opacity: 0.2,
+    opacity: 0.14,
     roughness: 0.08,
     metalness: 0,
     side: THREE.DoubleSide,
