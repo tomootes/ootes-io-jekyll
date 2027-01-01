@@ -1,5 +1,27 @@
 [
   {
+    "date": "2027-01-01",
+    "llm": "qwen4:35b-a3b-q4_K_M",
+    "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
+    "items": [
+      "**Geen scene-wijzigingen deze nacht** — de scène is verzadigd; alle notities van de afgelopen 10+ nachten bevestigen dat A/B's neutraal zijn voor visuele tweaks. fps 5.2 ≥ guard 5. Verificatie: check.sh output.",
+      "**UI/nightlog: lege plan/items in nightlog.json voor 12-31** — dit is een procedureel punt (gate-side copy-bug), geen scope-wijziging. De UI toont correct wat erin staat; niet repareren (nightlog.json is gate-eigendom).",
+      "**Optioneel: micro-tweaks met verwachte neutrale A/B** — bijvoorbeeld:",
+      "**Code-check voor alle ideeën** — zoals 12-20…12-25 bewezen, 60% van plan-items zitten al in de boom. Lees hero3d.js eerst (IBC-tank ~L1050, PV ~L1100, IBC ~L950-1098, UI ~L2860-3090). Als het er al staat, overslaan.",
+      "**Vervolg prioriteiten (gesloten, alleen checken)**:"
+    ],
+    "architect": "qwen3.5 125B (q35:latest)",
+    "architectMinutes": 8,
+    "plan": [
+      "**Geen scene-wijzigingen deze nacht** — de scène is verzadigd; alle notities van de afgelopen 10+ nachten bevestigen dat A/B's neutraal zijn voor visuele tweaks. fps 5.2 ≥ guard 5. Verificatie: check.sh output.",
+      "**UI/nightlog: lege plan/items in nightlog.json voor 12-31** — dit is een procedureel punt (gate-side copy-bug), geen scope-wijziging. De UI toont correct wat erin staat; niet repareren (nightlog.json is gate-eigendom).",
+      "**Optioneel: micro-tweaks met verwachte neutrale A/B** — bijvoorbeeld:",
+      "**Code-check voor alle ideeën** — zoals 12-20…12-25 bewezen, 60% van plan-items zitten al in de boom. Lees hero3d.js eerst (IBC-tank ~L1050, PV ~L1100, IBC ~L950-1098, UI ~L2860-3090). Als het er al staat, overslaan.",
+      "**Vervolg prioriteiten (gesloten, alleen checken)**:"
+    ],
+    "result": "live gezet"
+  },
+  {
     "date": "2026-12-31",
     "llm": "qwen4:35b-a3b-q4_K_M",
     "headline": "half-volle IBC-tank (opdracht-nauwkeurig) + zoom-UI volledig in beeld +",
